@@ -16,12 +16,15 @@ const pwaHead = [
   '  <meta name="apple-mobile-web-app-title" content="FIREGUARD" />',
   '  <link rel="manifest" href="/manifest.json" />',
   '  <link rel="apple-touch-icon" href="/icons/icon-192.png" />',
+  '  <style>html,body,#root{background-color:#090C10;}</style>',
 ].join('\n');
 
 const swScript = `<script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('/sw.js').catch(function () {});
+    navigator.serviceWorker.register('/sw.js').then(function (reg) {
+      reg.update();
+    }).catch(function () {});
   });
 }
 </script>`;

@@ -1,13 +1,7 @@
-const CACHE_NAME = 'fireguard-pwa-v1';
-const APP_SHELL = ['/', '/manifest.json', '/icons/icon-192.png', '/icons/icon-512.png'];
+const CACHE_NAME = 'fireguard-pwa-v2';
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
-      .then(() => self.skipWaiting())
-  );
+  event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener('activate', (event) => {
@@ -31,20 +25,23 @@ self.addEventListener('fetch', (event) => {
   // Never cache live telemetry API responses
   if (url.pathname.startsWith('/api/')) return;
 
-  // Network-first for navigation, cache-first for static assets
-  if (request.mode === 'navigate') {
+  // Network-first for HTML & JS bundles so new deploys never mismatch hashes
+  if (request.mode === 'navigate' || url.pathname.endsWith('.js') || url.pathname === '/') {
     event.respondWith(
       fetch(request)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
           return res;
         })
-        .catch(() => caches.match('/'))
+        .catch(() => caches.match(request).then((m) => m || caches.match('/')))
     );
     return;
   }
 
+  // Cache-first for static icons/fonts/images
   event.respondWith(
     caches.match(request).then(
       (cached) =>
