@@ -29,6 +29,7 @@ export const AppNavScaffold: React.FC = () => {
   } = useFireguard();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
+  const isCompactMobile = width < 420;
   const [locationModalVisible, setLocationModalVisible] = useState(false);
 
   const navItems: Array<{
@@ -77,7 +78,7 @@ export const AppNavScaffold: React.FC = () => {
         {!isDesktop && (
           <View style={styles.brandGroup}>
             <Image source={LOGO_SOURCE} style={styles.brandLogoMobile} resizeMode="contain" />
-            <Text style={styles.brandText}>FIREGUARD</Text>
+            {!isCompactMobile && <Text style={styles.brandText}>FIREGUARD</Text>}
           </View>
         )}
 
@@ -85,6 +86,7 @@ export const AppNavScaffold: React.FC = () => {
           style={styles.regionPill}
           onPress={() => setLocationModalVisible(true)}
           activeOpacity={0.78}
+          hitSlop={6}
         >
           <Ionicons name="location-sharp" size={13} color={AppColors.skyCyan} />
           <Text style={styles.regionPillText} numberOfLines={1}>
@@ -97,13 +99,14 @@ export const AppNavScaffold: React.FC = () => {
       <View style={styles.topHeaderRight}>
         <View style={styles.syncPill}>
           <View style={styles.syncDot} />
-          <Text style={styles.syncText}>{strings.isId ? 'LIVE' : 'LIVE'}</Text>
+          <Text style={styles.syncText}>LIVE</Text>
         </View>
 
         <TouchableOpacity
           style={styles.langToggle}
           onPress={() => setLocale(locale === 'id' ? 'en' : 'id')}
           activeOpacity={0.78}
+          hitSlop={6}
         >
           <Text style={styles.langToggleText}>{locale.toUpperCase()}</Text>
         </TouchableOpacity>
@@ -112,6 +115,7 @@ export const AppNavScaffold: React.FC = () => {
           style={styles.refreshBtn}
           onPress={() => refreshAll()}
           accessibilityLabel={strings.mapRefresh}
+          hitSlop={6}
         >
           <Ionicons name="refresh" size={15} color={AppColors.secondaryText} />
         </TouchableOpacity>
@@ -522,8 +526,9 @@ const styles = StyleSheet.create({
   bottomBar: {
     flexDirection: 'row',
     justifyContent: 'space-around',
-    paddingVertical: 6,
-    paddingHorizontal: 8,
+    paddingTop: 8,
+    paddingBottom: 6,
+    paddingHorizontal: 6,
   },
   navItem: {
     alignItems: 'center',

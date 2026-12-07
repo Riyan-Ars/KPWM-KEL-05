@@ -104,6 +104,19 @@ export const AirQualityScreen: React.FC = () => {
 
               <View style={styles.divider} />
 
+              {/* 5-segment AQI visual scale */}
+              <View style={styles.aqiScaleRow}>
+                {[
+                  AppColors.statusGood,
+                  AppColors.statusModerate,
+                  AppColors.statusUnhealthySensitive,
+                  AppColors.statusUnhealthy,
+                  AppColors.statusHazardous,
+                ].map((segColor, i) => (
+                  <View key={i} style={[styles.aqiScaleSeg, { backgroundColor: segColor }]} />
+                ))}
+              </View>
+
               <Text style={styles.adviceText}>{getAqiShortHealthAdvice(airQuality.usAqi, isId)}</Text>
             </EditorialCard>
 
@@ -315,6 +328,16 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: AppColors.hairlineBorder,
     marginVertical: 14,
+  },
+  aqiScaleRow: {
+    flexDirection: 'row',
+    gap: 4,
+    marginBottom: 12,
+  },
+  aqiScaleSeg: {
+    flex: 1,
+    height: 4,
+    borderRadius: 2,
   },
   adviceText: {
     fontSize: 13.5,

@@ -261,6 +261,26 @@ export const MapScreen: React.FC = () => {
           </View>
         </View>
 
+        {/* Floating Quick Camera Controls (thumb-friendly on bottom-right) */}
+        {!selectedHotspot && !selectedAqiPoint && (
+          <View style={styles.fabGroup}>
+            <TouchableOpacity
+              style={styles.fabBtn}
+              onPress={() => sendCamera(-2.0, 118.0, 4)}
+              accessibilityLabel={strings.mapGlobalReset}
+            >
+              <Ionicons name="globe-outline" size={18} color={AppColors.skyCyan} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.fabBtn}
+              onPress={() => sendCamera(selectedLocation.latitude, selectedLocation.longitude, 9)}
+              accessibilityLabel={strings.mapMyLocation}
+            >
+              <Ionicons name="locate" size={18} color={AppColors.primaryText} />
+            </TouchableOpacity>
+          </View>
+        )}
+
         {/* Hotspot Detail Panel */}
         {selectedHotspot && (
           <View style={styles.detailModalWrapper}>
@@ -269,6 +289,7 @@ export const MapScreen: React.FC = () => {
               borderColor={withAlpha(AppColors.alertOrange, 0.4)}
               borderWidth={1.5}
             >
+              <View style={styles.sheetHandle} />
               <View style={styles.detailHeader}>
                 <View style={styles.detailTitleRow}>
                   <View
@@ -343,6 +364,7 @@ export const MapScreen: React.FC = () => {
               borderColor={withAlpha(AppColors.statusModerate, 0.4)}
               borderWidth={1.5}
             >
+              <View style={styles.sheetHandle} />
               <View style={styles.detailHeader}>
                 <View style={styles.detailTitleRow}>
                   <View
@@ -554,6 +576,30 @@ const styles = StyleSheet.create({
   legendAttrib: {
     fontSize: 8,
     color: AppColors.tertiaryText,
+  },
+  fabGroup: {
+    position: 'absolute',
+    right: 12,
+    bottom: 20,
+    gap: 8,
+  },
+  fabBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: 'rgba(17, 22, 29, 0.94)',
+    borderWidth: 1,
+    borderColor: AppColors.hairlineBorderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: AppColors.hairlineBorderStrong,
+    alignSelf: 'center',
+    marginBottom: 10,
   },
   detailModalWrapper: {
     position: 'absolute',

@@ -165,54 +165,105 @@ export const HomeScreen: React.FC = () => {
             {hotspotsError}
           </Text>
         ) : (
-          <View style={styles.heroMetricsGrid}>
-            <View style={styles.heroMetricItem}>
-              <Text style={AppTypography.microLabel}>
-                {isId ? `TITIK (${Math.round(alertRadiusKm)} KM)` : `HOTSPOTS (${Math.round(alertRadiusKm)} KM)`}
-              </Text>
-              <Text style={[styles.heroMetricVal, { color: telemetry.riskColor }]}>
-                {telemetry.withinRadiusCount}
-              </Text>
-              <Text style={styles.heroMetricHint}>
-                {isId
-                  ? `${telemetry.totalNationalCount} se-Indonesia`
-                  : `${telemetry.totalNationalCount} national`}
-              </Text>
+          isWide ? (
+            <View style={styles.heroMetricsGrid}>
+              <View style={styles.heroMetricItem}>
+                <Text style={AppTypography.microLabel}>
+                  {isId ? `TITIK (${Math.round(alertRadiusKm)} KM)` : `HOTSPOTS (${Math.round(alertRadiusKm)} KM)`}
+                </Text>
+                <Text style={[styles.heroMetricVal, { color: telemetry.riskColor }]}>
+                  {telemetry.withinRadiusCount}
+                </Text>
+                <Text style={styles.heroMetricHint}>
+                  {isId
+                    ? `${telemetry.totalNationalCount} se-Indonesia`
+                    : `${telemetry.totalNationalCount} national`}
+                </Text>
+              </View>
+
+              <View style={styles.heroMetricDivider} />
+
+              <View style={styles.heroMetricItem}>
+                <Text style={AppTypography.microLabel}>
+                  {isId ? 'FRP PUNCAK' : 'PEAK FRP'}
+                </Text>
+                <Text style={styles.heroMetricVal}>
+                  {telemetry.highestFrp.toFixed(1)}
+                  <Text style={styles.heroMetricUnit}> MW</Text>
+                </Text>
+                <Text style={styles.heroMetricHint}>
+                  {telemetry.nearestKm !== undefined
+                    ? strings.nearestHotspot(telemetry.nearestKm.toFixed(1))
+                    : strings.noHotspotsNearby}
+                </Text>
+              </View>
+
+              <View style={styles.heroMetricDivider} />
+
+              <View style={styles.heroMetricItem}>
+                <Text style={AppTypography.microLabel}>
+                  {isId ? 'KEPERCAYAAN' : 'CONFIDENCE'}
+                </Text>
+                <Text style={styles.heroMetricValSmall} numberOfLines={1}>
+                  {telemetry.topConfidence
+                    ? getHotspotConfidenceLabel(telemetry.topConfidence, isId)
+                    : isId
+                      ? 'Nihil'
+                      : 'Clear'}
+                </Text>
+                <Text style={styles.heroMetricHint}>NASA FIRMS</Text>
+              </View>
             </View>
+          ) : (
+            <View style={styles.heroMobileMetrics}>
+              <View style={styles.heroMetricsGrid}>
+                <View style={styles.heroMetricItem}>
+                  <Text style={AppTypography.microLabel}>
+                    {isId ? `TITIK (${Math.round(alertRadiusKm)} KM)` : `HOTSPOTS (${Math.round(alertRadiusKm)} KM)`}
+                  </Text>
+                  <Text style={[styles.heroMetricVal, { color: telemetry.riskColor }]}>
+                    {telemetry.withinRadiusCount}
+                  </Text>
+                  <Text style={styles.heroMetricHint}>
+                    {isId
+                      ? `${telemetry.totalNationalCount} se-Indonesia`
+                      : `${telemetry.totalNationalCount} national`}
+                  </Text>
+                </View>
 
-            <View style={styles.heroMetricDivider} />
+                <View style={styles.heroMetricDivider} />
 
-            <View style={styles.heroMetricItem}>
-              <Text style={AppTypography.microLabel}>
-                {isId ? 'FRP PUNCAK' : 'PEAK FRP'}
-              </Text>
-              <Text style={styles.heroMetricVal}>
-                {telemetry.highestFrp.toFixed(1)}
-                <Text style={styles.heroMetricUnit}> MW</Text>
-              </Text>
-              <Text style={styles.heroMetricHint}>
-                {telemetry.nearestKm !== undefined
-                  ? strings.nearestHotspot(telemetry.nearestKm.toFixed(1))
-                  : strings.noHotspotsNearby}
-              </Text>
+                <View style={styles.heroMetricItem}>
+                  <Text style={AppTypography.microLabel}>
+                    {isId ? 'FRP PUNCAK' : 'PEAK FRP'}
+                  </Text>
+                  <Text style={styles.heroMetricVal}>
+                    {telemetry.highestFrp.toFixed(1)}
+                    <Text style={styles.heroMetricUnit}> MW</Text>
+                  </Text>
+                  <Text style={styles.heroMetricHint}>
+                    {telemetry.nearestKm !== undefined
+                      ? strings.nearestHotspot(telemetry.nearestKm.toFixed(1))
+                      : strings.noHotspotsNearby}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.heroMobileConfStrip}>
+                <Text style={AppTypography.microLabel}>
+                  {isId ? 'KEPERCAYAAN TERTINGGI' : 'TOP CONFIDENCE'}
+                </Text>
+                <Text style={styles.heroMobileConfVal}>
+                  {telemetry.topConfidence
+                    ? getHotspotConfidenceLabel(telemetry.topConfidence, isId)
+                    : isId
+                      ? 'Nihil'
+                      : 'Clear'}{' '}
+                  • NASA FIRMS
+                </Text>
+              </View>
             </View>
-
-            <View style={styles.heroMetricDivider} />
-
-            <View style={styles.heroMetricItem}>
-              <Text style={AppTypography.microLabel}>
-                {isId ? 'KEPERCAYAAN' : 'CONFIDENCE'}
-              </Text>
-              <Text style={styles.heroMetricValSmall} numberOfLines={1}>
-                {telemetry.topConfidence
-                  ? getHotspotConfidenceLabel(telemetry.topConfidence, isId)
-                  : isId
-                    ? 'Nihil'
-                    : 'Clear'}
-              </Text>
-              <Text style={styles.heroMetricHint}>NASA FIRMS</Text>
-            </View>
-          </View>
+          )
         )}
 
         <View style={styles.heroFooter}>
@@ -508,6 +559,24 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: AppColors.hairlineBorder,
   },
+  heroMobileMetrics: {
+    width: '100%',
+  },
+  heroMobileConfStrip: {
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: AppColors.hairlineBorder,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+  },
+  heroMobileConfVal: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: AppColors.primaryText,
+  },
   heroMetricItem: {
     flex: 1,
   },
@@ -574,7 +643,8 @@ const styles = StyleSheet.create({
   weatherGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    justifyContent: 'space-between',
+    rowGap: 8,
     marginTop: 12,
   },
   weatherCell: {
