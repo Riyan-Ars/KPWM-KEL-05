@@ -289,6 +289,7 @@ const styles = StyleSheet.create({
   safeRoot: {
     flex: 1,
     backgroundColor: AppColors.bgPrimary,
+    overflow: 'hidden',
   },
   desktopRoot: {
     flex: 1,

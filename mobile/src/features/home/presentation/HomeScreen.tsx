@@ -120,7 +120,7 @@ export const HomeScreen: React.FC = () => {
             ? 'WASPADA'
             : 'MODERATE RISK'
           : isId
-            ? 'AMAN / TERKENDALI'
+            ? 'AMAN'
             : 'LOW RISK';
 
     return {
@@ -143,7 +143,7 @@ export const HomeScreen: React.FC = () => {
       <View style={[styles.heroAccentStrip, { backgroundColor: telemetry.riskColor }]} />
       <View style={styles.heroBody}>
         <View style={styles.cardHeaderRow}>
-          <View>
+          <View style={styles.heroTitleCol}>
             <Text style={AppTypography.microLabel}>
               {isId ? 'STATUS RISIKO KEBAKARAN' : 'FIRE RISK TELEMETRY'}
             </Text>
@@ -544,6 +544,10 @@ const styles = StyleSheet.create({
   },
   heroBody: {
     padding: 16,
+  },
+  heroTitleCol: {
+    flex: 1,
+    minWidth: 0,
   },
   heroLocationSub: {
     marginTop: 4,

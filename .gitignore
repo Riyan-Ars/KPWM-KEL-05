@@ -4,8 +4,10 @@
 .env.production
 .env*.local
 
-# Dependencies
-node_modules/
+# Dependencies (preserve exported web font assets in backend/public/assets/node_modules)
+/node_modules/
+/backend/node_modules/
+/mobile/node_modules/
 
 # Build & Expo caches
 .expo/
