@@ -1,0 +1,19 @@
+# Environment & secrets
+.env
+.env.local
+.env.production
+.env*.local
+
+# Dependencies
+node_modules/
+
+# Build & Expo caches
+.expo/
+dist/
+web-build/
+*.tsbuildinfo
+*.log
+
+# OS
+.DS_Store
+Thumbs.db

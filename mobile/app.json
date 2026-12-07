@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "FIREGUARD",
+    "slug": "fireguard",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "FIREGUARD uses your location optionally to monitor nearby thermal anomalies and regional air quality."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#173D32",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow FIREGUARD to use your location to monitor nearby thermal anomalies and air quality."
+        }
+      ],
+      "expo-font"
+    ]
+  }
+}
