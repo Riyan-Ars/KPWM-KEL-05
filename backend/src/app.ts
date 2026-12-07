@@ -60,8 +60,12 @@ export const createApp = (): Application => {
   app.use(config.apiPrefix, alertsRouter);
 
   // Serve the exported Expo web build (backend/public) from the same origin
-  const publicDir = path.resolve(__dirname, '../public');
-  if (fs.existsSync(publicDir)) {
+  const publicDir = [
+    path.resolve(__dirname, '../public'),
+    path.resolve(process.cwd(), 'public'),
+  ].find((dir) => fs.existsSync(path.join(dir, 'index.html')));
+
+  if (publicDir) {
     app.use(express.static(publicDir));
     app.get(/^(?!\/api\/).*/, (req: Request, res: Response, next: NextFunction) => {
       if (req.method !== 'GET') return next();
