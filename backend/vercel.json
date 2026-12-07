@@ -3,12 +3,6 @@
   "functions": {
     "api/index.ts": {
       "includeFiles": "public/**"
-    },
-    "src/server.ts": {
-      "includeFiles": "public/**"
-    },
-    "dist/server.js": {
-      "includeFiles": "public/**"
     }
   },
   "rewrites": [
