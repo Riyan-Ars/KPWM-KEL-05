@@ -23,7 +23,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
         styles.container,
         {
           backgroundColor: withAlpha(color, 0.12),
-          borderColor: withAlpha(color, 0.28),
+          borderColor: withAlpha(color, 0.32),
         },
       ]}
     >
@@ -31,12 +31,12 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
       {iconName && (
         <Ionicons
           name={iconName as React.ComponentProps<typeof Ionicons>['name']}
-          size={12}
+          size={11}
           color={color}
           style={styles.icon}
         />
       )}
-      <Text style={[AppTypography.badgeLabel, { color }]} numberOfLines={1}>
+      <Text style={[AppTypography.badgeLabel, styles.label, { color }]} numberOfLines={1}>
         {label.toUpperCase()}
       </Text>
     </View>
@@ -47,19 +47,22 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 9,
+    paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
-    borderWidth: 0.8,
+    borderWidth: 1,
     alignSelf: 'flex-start',
   },
   dot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    marginRight: 5,
+    marginRight: 6,
   },
   icon: {
     marginRight: 4,
+  },
+  label: {
+    fontVariant: ['tabular-nums'],
   },
 });

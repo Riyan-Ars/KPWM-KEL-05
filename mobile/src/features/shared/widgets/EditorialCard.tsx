@@ -18,10 +18,10 @@ export const EditorialCard: React.FC<EditorialCardProps> = ({
   onPress,
   style,
   padding = 16,
-  backgroundColor = AppColors.cardBg,
-  borderColor = AppColors.borderSubtle,
+  backgroundColor = AppColors.surfaceCard,
+  borderColor = AppColors.hairlineBorder,
   borderWidth = 1,
-  borderRadius = 18,
+  borderRadius = 14,
 }) => {
   const cardStyle: ViewStyle = {
     backgroundColor,
@@ -30,11 +30,6 @@ export const EditorialCard: React.FC<EditorialCardProps> = ({
     borderRadius,
     padding,
     overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
   };
 
   if (onPress) {
@@ -57,6 +52,7 @@ export const EditorialCard: React.FC<EditorialCardProps> = ({
 
 const styles = StyleSheet.create({
   pressed: {
-    opacity: 0.92,
+    opacity: 0.88,
+    backgroundColor: AppColors.surfaceElevated,
   },
 });

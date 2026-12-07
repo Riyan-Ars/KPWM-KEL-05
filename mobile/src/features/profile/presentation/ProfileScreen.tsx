@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import Slider from '@react-native-community/slider';
 import * as Location from 'expo-location';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Alert,
   ScrollView,
@@ -11,12 +11,14 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { AppConstants } from '../../../core/constants/appConstants';
-import { AppColors } from '../../../core/theme/colors';
+import { AppConfig } from '../../../core/config/appConfig';
+import { AppColors, withAlpha } from '../../../core/theme/colors';
 import { AppTypography } from '../../../core/theme/typography';
+import { DateFormatters } from '../../../core/utils/dateFormatters';
 import { useFireguard } from '../../../state/FireguardContext';
 import { EditorialCard } from '../../shared/widgets/EditorialCard';
 import { LocationSelectorModal } from '../../shared/widgets/LocationSelectorModal';
+import { StatusBadge } from '../../shared/widgets/StatusBadge';
 
 export const ProfileScreen: React.FC = () => {
   const {
@@ -32,11 +34,35 @@ export const ProfileScreen: React.FC = () => {
     setNotifyHotspots,
     notifyAqi,
     setNotifyAqi,
+    lastUpdatedAt,
+    refreshAll,
   } = useFireguard();
 
   const [locationModalVisible, setLocationModalVisible] = useState(false);
   const [acquiringGps, setAcquiringGps] = useState(false);
+  const [backendStatus, setBackendStatus] = useState<'checking' | 'online' | 'offline'>(
+    'checking',
+  );
   const isId = strings.isId;
+
+  const checkBackendHealth = async () => {
+    setBackendStatus('checking');
+    try {
+      const controller = new AbortController();
+      const t = setTimeout(() => controller.abort(), 4000);
+      const res = await fetch(`${AppConfig.defaultBaseUrl}/health`, {
+        signal: controller.signal,
+      });
+      clearTimeout(t);
+      setBackendStatus(res.ok ? 'online' : 'offline');
+    } catch {
+      setBackendStatus('offline');
+    }
+  };
+
+  useEffect(() => {
+    checkBackendHealth();
+  }, []);
 
   const handleGpsLocation = async () => {
     setAcquiringGps(true);
@@ -91,208 +117,256 @@ export const ProfileScreen: React.FC = () => {
     }
   };
 
+  const healthColor =
+    backendStatus === 'online'
+      ? AppColors.emerald
+      : backendStatus === 'offline'
+        ? AppColors.amber
+        : AppColors.skyCyan;
+
+  const healthLabel =
+    backendStatus === 'online'
+      ? isId
+        ? 'TERHUBUNG'
+        : 'ONLINE'
+      : backendStatus === 'offline'
+        ? isId
+          ? 'FALLBACK LOKAL'
+          : 'FALLBACK'
+        : isId
+          ? 'MEMERIKSA'
+          : 'CHECKING';
+
   return (
     <View style={styles.root}>
-      {/* AppBar */}
-      <View style={styles.appBar}>
-        <View style={styles.containerMax}>
-          <Text style={styles.appBarTitle}>{strings.settingsTitle.toUpperCase()}</Text>
-        </View>
-      </View>
-
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.containerMax}>
-        {/* Language Selection */}
-        <SectionHeader title={strings.languageSelect.toUpperCase()} />
-        <EditorialCard padding={16}>
-          <View style={styles.langRow}>
-            <View style={styles.langLabelRow}>
-              <Ionicons name="language" size={20} color={AppColors.primaryForest} />
-              <Text style={styles.langTitle}>
-                {locale === 'id' ? 'Bahasa Indonesia (Default)' : 'English (US)'}
-              </Text>
+          {/* Backend Health & Sync Status */}
+          <SectionHeader
+            title={isId ? 'STATUS GATEWAY & SINKRONISASI' : 'BACKEND HEALTH & SYNC'}
+          />
+          <EditorialCard padding={16}>
+            <View style={styles.healthRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.healthTitle}>FIREGUARD Gateway API</Text>
+                <Text style={styles.healthSub} numberOfLines={1}>
+                  {AppConfig.defaultBaseUrl}
+                </Text>
+                <Text style={styles.healthTime}>
+                  {strings.updatedLabel}: {DateFormatters.timeAgo(lastUpdatedAt, isId)}
+                </Text>
+              </View>
+              <View style={styles.healthActions}>
+                <StatusBadge label={healthLabel} color={healthColor} />
+                <TouchableOpacity
+                  style={styles.syncBtn}
+                  onPress={() => {
+                    checkBackendHealth();
+                    refreshAll();
+                  }}
+                >
+                  <Ionicons name="refresh" size={14} color={AppColors.skyCyan} />
+                  <Text style={styles.syncBtnText}>
+                    {isId ? 'Uji & Segarkan' : 'Check & Sync'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
             </View>
-            <View style={styles.segmentWrap}>
-              {(['id', 'en'] as const).map((code) => {
-                const active = locale === code;
-                return (
-                  <TouchableOpacity
-                    key={code}
-                    style={[styles.segmentBtn, active && styles.segmentBtnActive]}
-                    onPress={() => setLocale(code)}
-                  >
-                    <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
-                      {code.toUpperCase()}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
+          </EditorialCard>
+
+          <View style={styles.gap16} />
+
+          {/* Monitoring Zone */}
+          <SectionHeader title={strings.monitoringZone.toUpperCase()} />
+          <EditorialCard padding={16}>
+            <View style={styles.zoneHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={AppTypography.titleMedium}>{selectedLocation.name}</Text>
+                <Text style={[AppTypography.bodySmall, styles.tabularText]}>
+                  {selectedLocation.region} • {selectedLocation.latitude.toFixed(4)}°,{' '}
+                  {selectedLocation.longitude.toFixed(4)}°
+                </Text>
+              </View>
+              <View style={styles.zoneActions}>
+                <TouchableOpacity
+                  onPress={handleGpsLocation}
+                  disabled={acquiringGps}
+                  style={styles.gpsBtn}
+                  accessibilityLabel={strings.gpsLocation}
+                >
+                  <Ionicons
+                    name="locate"
+                    size={18}
+                    color={acquiringGps ? AppColors.tertiaryText : AppColors.skyCyan}
+                  />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.changeBtn}
+                  onPress={() => setLocationModalVisible(true)}
+                >
+                  <Text style={styles.changeBtnText}>{isId ? 'Ubah Kota' : 'Change'}</Text>
+                </TouchableOpacity>
+              </View>
             </View>
-          </View>
-        </EditorialCard>
-
-        <View style={styles.gap20} />
-
-        {/* Monitoring Zone */}
-        <SectionHeader title={strings.monitoringZone.toUpperCase()} />
-        <EditorialCard padding={16}>
-          <View style={styles.zoneHeader}>
-            <View style={{ flex: 1 }}>
-              <Text style={AppTypography.titleMedium}>{selectedLocation.name}</Text>
-              <Text style={AppTypography.bodySmall}>
-                {selectedLocation.region} • {selectedLocation.latitude.toFixed(4)}°,{' '}
-                {selectedLocation.longitude.toFixed(4)}°
-              </Text>
-            </View>
-            <View style={styles.zoneActions}>
-              <TouchableOpacity
-                onPress={handleGpsLocation}
-                disabled={acquiringGps}
-                style={styles.gpsBtn}
-                accessibilityLabel={strings.gpsLocation}
-              >
-                <Ionicons
-                  name="locate"
-                  size={20}
-                  color={acquiringGps ? AppColors.secondaryText : AppColors.primaryForest}
-                />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.changeBtn}
-                onPress={() => setLocationModalVisible(true)}
-              >
-                <Text style={styles.changeBtnText}>{isId ? 'Ubah' : 'Change'}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-          <View style={styles.divider} />
-          <Text style={AppTypography.bodySmall}>
-            {isId
-              ? 'GPS bersifat opsional. Eksplorasi peta global dan pemantauan regional tetap berfungsi penuh tanpa izin lokasi.'
-              : 'GPS is optional. Worldwide map exploration and regional monitoring remain fully functional without location permissions.'}
-          </Text>
-        </EditorialCard>
-
-        <View style={styles.gap20} />
-
-        {/* Alert Radius */}
-        <SectionHeader
-          title={isId ? 'RADIUS DETEKSI PERINGATAN' : 'ALERT DETECTION RADIUS'}
-        />
-        <EditorialCard padding={16}>
-          <View style={styles.radiusHeader}>
-            <Text style={styles.radiusLabel}>
-              {isId ? 'Radius Anomali Termal' : 'Thermal Anomaly Radius'}
+            <View style={styles.divider} />
+            <Text style={AppTypography.bodySmall}>
+              {isId
+                ? 'GPS bersifat opsional. Pemantauan seluruh kota di Indonesia tetap aktif tanpa izin lokasi.'
+                : 'GPS is optional. Monitoring across all Indonesian cities remains fully functional without location permissions.'}
             </Text>
-            <View style={styles.radiusChip}>
-              <Text style={styles.radiusChipText}>{Math.round(alertRadiusKm)} km</Text>
-            </View>
-          </View>
-          <Slider
-            style={{ width: '100%', height: 40 }}
-            minimumValue={15}
-            maximumValue={150}
-            step={15}
-            value={alertRadiusKm}
-            minimumTrackTintColor={AppColors.primaryForest}
-            maximumTrackTintColor="#D3D8D4"
-            thumbTintColor={AppColors.primaryForest}
-            onValueChange={setAlertRadiusKm}
+          </EditorialCard>
+
+          <View style={styles.gap16} />
+
+          {/* Alert Radius */}
+          <SectionHeader
+            title={isId ? 'RADIUS DETEKSI PERINGATAN' : 'ALERT DETECTION RADIUS'}
           />
-          <Text style={AppTypography.bodySmall}>
-            {isId
-              ? 'Anomali termal di luar jarak ini dari titik referensi akan dikecualikan dari umpan peringatan prioritas.'
-              : 'Anomalies beyond this distance from your reference point are excluded from primary alert feeds.'}
-          </Text>
-        </EditorialCard>
-
-        <View style={styles.gap20} />
-
-        {/* Notification Preferences */}
-        <SectionHeader
-          title={isId ? 'PREFERENSI NOTIFIKASI' : 'NOTIFICATION PREFERENCES'}
-        />
-        <EditorialCard padding={0}>
-          <View style={styles.switchRow}>
-            <View style={styles.switchTextCol}>
-              <Text style={styles.switchTitle}>
-                {isId ? 'Peringatan Titik Api Aktif' : 'Thermal Hotspot Alerts'}
+          <EditorialCard padding={16}>
+            <View style={styles.radiusHeader}>
+              <Text style={styles.radiusLabel}>
+                {isId ? 'Radius Anomali Termal' : 'Thermal Anomaly Radius'}
               </Text>
-              <Text style={styles.switchSub}>
-                {isId
-                  ? 'Beri tahu ketika anomali berkeyakinan tinggi terdeteksi dalam radius'
-                  : 'Notify when high-confidence anomalies appear within radius'}
-              </Text>
+              <View style={styles.radiusChip}>
+                <Text style={styles.radiusChipText}>{Math.round(alertRadiusKm)} km</Text>
+              </View>
             </View>
-            <Switch
-              value={notifyHotspots}
-              onValueChange={setNotifyHotspots}
-              trackColor={{ false: '#3A4554', true: AppColors.primaryForest }}
-              thumbColor={AppColors.pureWhite}
+            <Slider
+              style={{ width: '100%', height: 40 }}
+              minimumValue={15}
+              maximumValue={150}
+              step={15}
+              value={alertRadiusKm}
+              minimumTrackTintColor={AppColors.emberVermilion}
+              maximumTrackTintColor={AppColors.surfaceElevated}
+              thumbTintColor={AppColors.emberVermilion}
+              onValueChange={setAlertRadiusKm}
             />
-          </View>
-          <View style={styles.dividerTight} />
-          <View style={styles.switchRow}>
-            <View style={styles.switchTextCol}>
-              <Text style={styles.switchTitle}>
-                {isId ? 'Peringatan Udara Tidak Sehat' : 'Unhealthy Air Quality Warnings'}
-              </Text>
-              <Text style={styles.switchSub}>
-                {isId
-                  ? 'Beri tahu jika indeks AQI melampaui ambang batas 100 di zona pantau'
-                  : 'Notify when US EPA AQI exceeds 100 in the selected basin'}
-              </Text>
+            <Text style={AppTypography.bodySmall}>
+              {isId
+                ? 'Titik panas di luar radius ini tidak dihitung sebagai ancaman terdekat di ringkasan utama.'
+                : 'Thermal anomalies beyond this distance are excluded from local proximity risk counts.'}
+            </Text>
+          </EditorialCard>
+
+          <View style={styles.gap16} />
+
+          {/* Language Selection */}
+          <SectionHeader title={strings.languageSelect.toUpperCase()} />
+          <EditorialCard padding={16}>
+            <View style={styles.langRow}>
+              <View style={styles.langLabelRow}>
+                <Ionicons name="language" size={18} color={AppColors.skyCyan} />
+                <Text style={styles.langTitle}>
+                  {locale === 'id' ? 'Bahasa Indonesia (Default)' : 'English (US)'}
+                </Text>
+              </View>
+              <View style={styles.segmentWrap}>
+                {(['id', 'en'] as const).map((code) => {
+                  const active = locale === code;
+                  return (
+                    <TouchableOpacity
+                      key={code}
+                      style={[styles.segmentBtn, active && styles.segmentBtnActive]}
+                      onPress={() => setLocale(code)}
+                    >
+                      <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                        {code.toUpperCase()}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
             </View>
-            <Switch
-              value={notifyAqi}
-              onValueChange={setNotifyAqi}
-              trackColor={{ false: '#3A4554', true: AppColors.primaryForest }}
-              thumbColor={AppColors.pureWhite}
+          </EditorialCard>
+
+          <View style={styles.gap16} />
+
+          {/* Notification Preferences */}
+          <SectionHeader
+            title={isId ? 'PREFERENSI NOTIFIKASI' : 'NOTIFICATION PREFERENCES'}
+          />
+          <EditorialCard padding={0}>
+            <View style={styles.switchRow}>
+              <View style={styles.switchTextCol}>
+                <Text style={styles.switchTitle}>
+                  {isId ? 'Peringatan Titik Api Aktif' : 'Thermal Hotspot Alerts'}
+                </Text>
+                <Text style={styles.switchSub}>
+                  {isId
+                    ? 'Beri tahu ketika anomali berkeyakinan tinggi terdeteksi dalam radius'
+                    : 'Notify when high-confidence anomalies appear within radius'}
+                </Text>
+              </View>
+              <Switch
+                value={notifyHotspots}
+                onValueChange={setNotifyHotspots}
+                trackColor={{ false: AppColors.surfaceElevated, true: AppColors.emberVermilion }}
+                thumbColor={AppColors.pureWhite}
+              />
+            </View>
+            <View style={styles.dividerTight} />
+            <View style={styles.switchRow}>
+              <View style={styles.switchTextCol}>
+                <Text style={styles.switchTitle}>
+                  {isId ? 'Peringatan Udara Tidak Sehat' : 'Unhealthy Air Quality Warnings'}
+                </Text>
+                <Text style={styles.switchSub}>
+                  {isId
+                    ? 'Beri tahu jika indeks AQI melampaui ambang batas 100 di zona pantau'
+                    : 'Notify when US EPA AQI exceeds 100 in the selected basin'}
+                </Text>
+              </View>
+              <Switch
+                value={notifyAqi}
+                onValueChange={setNotifyAqi}
+                trackColor={{ false: AppColors.surfaceElevated, true: AppColors.emberVermilion }}
+                thumbColor={AppColors.pureWhite}
+              />
+            </View>
+          </EditorialCard>
+
+          <View style={styles.gap16} />
+
+          {/* Data Sources & Attribution */}
+          <SectionHeader title={strings.dataAttribution.toUpperCase()} />
+          <EditorialCard padding={16}>
+            <AttributionRow
+              title="NASA FIRMS"
+              desc="VIIRS NOAA-20 / NOAA-21 / Suomi-NPP (375m) & MODIS (1km)"
             />
-          </View>
-        </EditorialCard>
+            <View style={styles.divider} />
+            <AttributionRow
+              title="Open-Meteo Air Quality & Weather"
+              desc="CAMS (ECMWF) & GFS Atmospheric Chemistry Modeling"
+            />
+            <View style={styles.divider} />
+            <AttributionRow
+              title="OpenStreetMap"
+              desc="Cartographic Basemap Attribution"
+            />
+          </EditorialCard>
 
-        <View style={styles.gap20} />
+          <View style={styles.gap16} />
 
-        {/* Data Sources & Attribution */}
-        <SectionHeader title={strings.dataAttribution.toUpperCase()} />
-        <EditorialCard padding={16}>
-          <AttributionRow
-            title="NASA FIRMS"
-            desc="VIIRS (375m) & MODIS Active Fire / Thermal Anomaly Data"
-          />
-          <View style={styles.divider} />
-          <AttributionRow
-            title="Open-Meteo Air Quality"
-            desc="CAMS (ECMWF) & GFS Atmospheric Chemistry Modeling"
-          />
-          <View style={styles.divider} />
-          <AttributionRow
-            title="OpenStreetMap"
-            desc="Cartographic Basemap & Geocoding Attribution"
-          />
-        </EditorialCard>
+          {/* Scientific Disclaimers */}
+          <SectionHeader title={strings.disclaimerTitle.toUpperCase()} />
+          <EditorialCard padding={16}>
+            <Text style={styles.disclaimerHeading}>
+              {isId ? 'Pernyataan Satelit' : 'Satellite Thermal Detection'}
+            </Text>
+            <Text style={[AppTypography.bodySmall, { marginTop: 4 }]}>
+              {strings.satelliteDisclaimer}
+            </Text>
+            <Text style={[styles.disclaimerHeading, { marginTop: 12 }]}>
+              {isId ? 'Pernyataan Kualitas Udara' : 'Air Quality Dispersion Model'}
+            </Text>
+            <Text style={[AppTypography.bodySmall, { marginTop: 4 }]}>
+              {strings.airQualityDisclaimer}
+            </Text>
+          </EditorialCard>
 
-        <View style={styles.gap20} />
-
-        {/* Scientific Disclaimers */}
-        <SectionHeader title={strings.disclaimerTitle.toUpperCase()} />
-        <EditorialCard padding={16}>
-          <Text style={styles.disclaimerHeading}>
-            {isId ? 'Pernyataan Satelit' : 'Satellite Thermal Detection'}
-          </Text>
-          <Text style={[AppTypography.bodySmall, { marginTop: 4 }]}>
-            {strings.satelliteDisclaimer}
-          </Text>
-          <Text style={[styles.disclaimerHeading, { marginTop: 12 }]}>
-            {isId ? 'Pernyataan Kualitas Udara' : 'Air Quality Dispersion Model'}
-          </Text>
-          <Text style={[AppTypography.bodySmall, { marginTop: 4 }]}>
-            {strings.airQualityDisclaimer}
-          </Text>
-        </EditorialCard>
-
-        <View style={{ height: 24 }} />
+          <View style={{ height: 24 }} />
         </View>
       </ScrollView>
 
@@ -320,36 +394,71 @@ const AttributionRow: React.FC<{ title: string; desc: string }> = ({ title, desc
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: AppColors.warmOffWhite,
-  },
-  appBar: {
-    backgroundColor: AppColors.barBg,
-    paddingHorizontal: 18,
-    paddingVertical: 15,
+    backgroundColor: AppColors.bgPrimary,
   },
   containerMax: {
     width: '100%',
     maxWidth: 820,
     alignSelf: 'center',
   },
-  appBarTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 1.5,
-    color: AppColors.pureWhite,
-  },
   scrollContent: {
-    padding: 18,
+    padding: 16,
   },
-  gap20: {
-    height: 20,
+  gap16: {
+    height: 16,
   },
   sectionHeader: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '700',
     color: AppColors.secondaryText,
     letterSpacing: 1.2,
     marginBottom: 8,
+  },
+  healthRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 12,
+  },
+  healthTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: AppColors.primaryText,
+  },
+  healthSub: {
+    marginTop: 2,
+    fontSize: 11.5,
+    color: AppColors.skyCyan,
+    fontVariant: ['tabular-nums'],
+  },
+  healthTime: {
+    marginTop: 4,
+    fontSize: 11,
+    color: AppColors.secondaryText,
+    fontVariant: ['tabular-nums'],
+  },
+  healthActions: {
+    alignItems: 'flex-end',
+    gap: 8,
+  },
+  syncBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: AppColors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: AppColors.hairlineBorder,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  syncBtnText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: AppColors.skyCyan,
+  },
+  tabularText: {
+    fontVariant: ['tabular-nums'],
   },
   langRow: {
     flexDirection: 'row',
@@ -364,7 +473,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   langTitle: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '600',
     color: AppColors.primaryText,
   },
@@ -372,21 +481,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: AppColors.borderSubtle,
+    borderColor: AppColors.hairlineBorder,
     overflow: 'hidden',
   },
   segmentBtn: {
     paddingHorizontal: 12,
     paddingVertical: 6,
-    backgroundColor: AppColors.cardBg,
+    backgroundColor: AppColors.surfaceElevated,
   },
   segmentBtnActive: {
-    backgroundColor: AppColors.primaryForest,
+    backgroundColor: AppColors.emberVermilion,
   },
   segmentText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '700',
-    color: AppColors.primaryText,
+    color: AppColors.secondaryText,
   },
   segmentTextActive: {
     color: AppColors.pureWhite,
@@ -403,28 +512,33 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   gpsBtn: {
-    padding: 6,
+    padding: 7,
+    backgroundColor: AppColors.surfaceElevated,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: AppColors.hairlineBorder,
   },
   changeBtn: {
-    borderWidth: 1.2,
-    borderColor: AppColors.primaryForest,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: withAlpha(AppColors.emberVermilion, 0.45),
+    backgroundColor: withAlpha(AppColors.emberVermilion, 0.12),
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
   },
   changeBtnText: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '600',
-    color: AppColors.primaryForest,
+    color: AppColors.emberVermilion,
   },
   divider: {
     height: 1,
-    backgroundColor: AppColors.dividerColor,
-    marginVertical: 10,
+    backgroundColor: AppColors.hairlineBorder,
+    marginVertical: 12,
   },
   dividerTight: {
     height: 1,
-    backgroundColor: AppColors.dividerColor,
+    backgroundColor: AppColors.hairlineBorder,
   },
   radiusHeader: {
     flexDirection: 'row',
@@ -437,15 +551,18 @@ const styles = StyleSheet.create({
     color: AppColors.primaryText,
   },
   radiusChip: {
-    backgroundColor: AppColors.forestSurface,
+    backgroundColor: withAlpha(AppColors.emberVermilion, 0.12),
+    borderWidth: 1,
+    borderColor: withAlpha(AppColors.emberVermilion, 0.32),
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 6,
   },
   radiusChipText: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '700',
-    color: AppColors.primaryForest,
+    color: AppColors.emberVermilion,
+    fontVariant: ['tabular-nums'],
   },
   switchRow: {
     flexDirection: 'row',
@@ -459,27 +576,27 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   switchTitle: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '600',
     color: AppColors.primaryText,
   },
   switchSub: {
     marginTop: 2,
-    fontSize: 11,
+    fontSize: 11.5,
     color: AppColors.secondaryText,
   },
   attribTitle: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '700',
-    color: AppColors.primaryForest,
+    color: AppColors.skyCyan,
   },
   attribDesc: {
     marginTop: 2,
-    fontSize: 11,
+    fontSize: 11.5,
     color: AppColors.secondaryText,
   },
   disclaimerHeading: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '700',
     color: AppColors.primaryText,
   },

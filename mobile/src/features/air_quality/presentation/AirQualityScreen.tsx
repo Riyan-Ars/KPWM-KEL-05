@@ -47,19 +47,6 @@ export const AirQualityScreen: React.FC = () => {
 
   return (
     <View style={styles.root}>
-      {/* AppBar */}
-      <View style={styles.appBar}>
-        <View style={styles.containerMaxRow}>
-          <View>
-            <Text style={styles.appBarTitle}>{strings.aqiScreenTitle}</Text>
-            <Text style={styles.appBarSubtitle}>{formatLocationDisplayName(selectedLocation)}</Text>
-          </View>
-          <TouchableOpacity onPress={refreshAirQuality} hitSlop={8}>
-            <Ionicons name="refresh" size={20} color={AppColors.pureWhite} />
-          </TouchableOpacity>
-        </View>
-      </View>
-
       {airQualityLoading && !airQuality ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={AppColors.primaryForest} />
@@ -84,10 +71,15 @@ export const AirQualityScreen: React.FC = () => {
 
             <View style={styles.gap16} />
 
-            {/* Hero AQI Card */}
+            {/* Hero AQI & PM2.5 Readout Card */}
             <EditorialCard padding={20}>
               <View style={styles.rowBetween}>
-                <Text style={styles.sectionUpper}>{strings.aqiCurrentIndexUpper}</Text>
+                <View>
+                  <Text style={AppTypography.microLabel}>{strings.aqiCurrentIndexUpper}</Text>
+                  <Text style={[AppTypography.bodySmall, { marginTop: 2 }]}>
+                    {formatLocationDisplayName(selectedLocation)}
+                  </Text>
+                </View>
                 <StatusBadge
                   label={getAqiCategoryLabel(airQuality.usAqi, isId)}
                   color={getAqiCategoryColor(airQuality.usAqi)}
@@ -98,10 +90,13 @@ export const AirQualityScreen: React.FC = () => {
               <View style={styles.heroScoreRow}>
                 <Text style={styles.heroScore}>{airQuality.usAqi}</Text>
                 <View style={styles.heroMeta}>
-                  <Text style={styles.indexSub}>{strings.aqiIndexScale}</Text>
+                  <Text style={styles.indexSub}>
+                    PM2.5: {airQuality.pm2_5.toFixed(1)} µg/m³
+                  </Text>
+                  <Text style={AppTypography.bodySmall}>{strings.aqiIndexScale}</Text>
                   {airQuality.europeanAqi !== undefined && (
-                    <Text style={AppTypography.bodySmall}>
-                      EAQI: {airQuality.europeanAqi} ({isId ? 'Standar Eropa' : 'European standard'})
+                    <Text style={[AppTypography.bodySmall, styles.tabularText]}>
+                      EAQI: {airQuality.europeanAqi} ({isId ? 'Standar Eropa' : 'European'})
                     </Text>
                   )}
                 </View>
@@ -242,36 +237,12 @@ const PollutantItem: React.FC<{
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: AppColors.warmOffWhite,
-  },
-  appBar: {
-    backgroundColor: AppColors.barBg,
-    paddingHorizontal: 18,
-    paddingVertical: 14,
+    backgroundColor: AppColors.bgPrimary,
   },
   containerMax: {
     width: '100%',
     maxWidth: 1080,
     alignSelf: 'center',
-  },
-  containerMaxRow: {
-    width: '100%',
-    maxWidth: 1080,
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  appBarTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 1.5,
-    color: AppColors.pureWhite,
-  },
-  appBarSubtitle: {
-    fontSize: 11,
-    color: '#A9B8C6',
-    marginTop: 2,
   },
   center: {
     flex: 1,
@@ -280,7 +251,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   scrollContent: {
-    padding: 18,
+    padding: 16,
   },
   gap16: {
     height: 16,
@@ -288,10 +259,10 @@ const styles = StyleSheet.create({
   standardCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1C2530',
-    borderRadius: 8,
+    backgroundColor: AppColors.surfaceCard,
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#2A3441',
+    borderColor: AppColors.hairlineBorder,
     paddingHorizontal: 14,
     paddingVertical: 10,
     gap: 8,
@@ -300,7 +271,8 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 11.5,
     fontWeight: '600',
-    color: AppColors.primaryForest,
+    color: AppColors.secondaryText,
+    fontVariant: ['tabular-nums'],
   },
   rowBetween: {
     flexDirection: 'row',
@@ -309,9 +281,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   sectionUpper: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    letterSpacing: 0.8,
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 1.2,
     color: AppColors.secondaryText,
   },
   heroScoreRow: {
@@ -320,27 +292,32 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   heroScore: {
-    fontSize: 58,
+    fontSize: 54,
     fontWeight: '800',
     color: AppColors.primaryText,
     letterSpacing: -1.5,
+    fontVariant: ['tabular-nums'],
   },
   heroMeta: {
-    marginLeft: 14,
+    marginLeft: 16,
+    gap: 2,
   },
   indexSub: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: AppColors.secondaryText,
-    marginBottom: 2,
+    fontSize: 13,
+    fontWeight: '700',
+    color: AppColors.skyCyan,
+    fontVariant: ['tabular-nums'],
+  },
+  tabularText: {
+    fontVariant: ['tabular-nums'],
   },
   divider: {
     height: 1,
-    backgroundColor: AppColors.dividerColor,
+    backgroundColor: AppColors.hairlineBorder,
     marginVertical: 14,
   },
   adviceText: {
-    fontSize: 14,
+    fontSize: 13.5,
     color: AppColors.primaryText,
     lineHeight: 20,
   },
@@ -357,23 +334,25 @@ const styles = StyleSheet.create({
     width: '32%',
   },
   pollutantTitle: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.6,
     color: AppColors.secondaryText,
   },
   pollutantValue: {
-    marginTop: 2,
-    fontSize: 15,
+    marginTop: 4,
+    fontSize: 16,
     fontWeight: '700',
     color: AppColors.primaryText,
+    fontVariant: ['tabular-nums'],
   },
   pollutantSub: {
     marginTop: 2,
-    fontSize: 9.5,
-    color: '#7C8896',
+    fontSize: 10,
+    color: AppColors.tertiaryText,
   },
   recCardGap: {
-    marginBottom: 10,
+    marginBottom: 8,
   },
   recRow: {
     flexDirection: 'row',
@@ -390,8 +369,10 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   transparencyCard: {
-    backgroundColor: '#1A222C',
-    borderRadius: 8,
+    backgroundColor: AppColors.surfaceCard,
+    borderWidth: 1,
+    borderColor: AppColors.hairlineBorder,
+    borderRadius: 12,
     padding: 14,
   },
   transparencyHeader: {
@@ -401,12 +382,12 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   transparencyTitle: {
-    color: AppColors.primaryForest,
+    color: AppColors.skyCyan,
     fontSize: 10,
   },
   transparencyBody: {
-    fontSize: 11,
-    color: '#A9B4C0',
+    fontSize: 11.5,
+    color: AppColors.secondaryText,
     lineHeight: 16,
   },
 });

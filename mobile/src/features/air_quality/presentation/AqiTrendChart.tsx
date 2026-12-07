@@ -1,6 +1,15 @@
 import React, { useMemo, useState } from 'react';
 import { LayoutChangeEvent, StyleSheet, Text, View } from 'react-native';
-import Svg, { Defs, Line, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
+import Svg, {
+  Circle,
+  Defs,
+  Line,
+  LinearGradient,
+  Path,
+  Rect,
+  Stop,
+  Text as SvgText,
+} from 'react-native-svg';
 import { AppColors } from '../../../core/theme/colors';
 import { DateFormatters } from '../../../core/utils/dateFormatters';
 import { HourlyAqiPoint } from '../data/airQualityModel';
@@ -13,10 +22,10 @@ export const AqiTrendChart: React.FC<AqiTrendChartProps> = ({ points }) => {
   const [width, setWidth] = useState<number>(300);
   const sliced = useMemo(() => points.slice(0, 16), [points]);
 
-  const height = 148;
+  const height = 152;
   const padLeft = 30;
   const padRight = 10;
-  const padTop = 12;
+  const padTop = 14;
   const padBottom = 24;
 
   const onLayout = (e: LayoutChangeEvent) => {
@@ -34,6 +43,7 @@ export const AqiTrendChart: React.FC<AqiTrendChartProps> = ({ points }) => {
 
     const innerW = Math.max(10, width - padLeft - padRight);
     const innerH = height - padTop - padBottom;
+    const barW = Math.max(4, Math.min(12, (innerW / sliced.length) * 0.42));
 
     const coords = sliced.map((pt, idx) => {
       const x =
@@ -42,10 +52,10 @@ export const AqiTrendChart: React.FC<AqiTrendChartProps> = ({ points }) => {
           : padLeft + (idx / (sliced.length - 1)) * innerW;
       const ratio = (pt.usAqi - minVal) / (maxVal - minVal || 1);
       const y = padTop + innerH * (1 - ratio);
-      return { x, y, point: pt };
+      const barH = Math.max(2, padTop + innerH - y);
+      return { x, y, barH, point: pt };
     });
 
-    // Build smooth cubic Bezier curve
     let linePath = `M ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}`;
     for (let i = 1; i < coords.length; i += 1) {
       const prev = coords[i - 1];
@@ -61,7 +71,7 @@ export const AqiTrendChart: React.FC<AqiTrendChartProps> = ({ points }) => {
 
     const yTicks = [minVal, Math.round((minVal + maxVal) / 2), maxVal];
 
-    return { coords, linePath, areaPath, yTicks, minVal, maxVal, innerH };
+    return { coords, linePath, areaPath, yTicks, minVal, maxVal, innerH, barW, baseLineY };
   }, [sliced, width]);
 
   if (!chart) {
@@ -77,8 +87,8 @@ export const AqiTrendChart: React.FC<AqiTrendChartProps> = ({ points }) => {
       <Svg width={width} height={height}>
         <Defs>
           <LinearGradient id="aqiGrad" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0%" stopColor={AppColors.primaryForest} stopOpacity="0.18" />
-            <Stop offset="100%" stopColor={AppColors.primaryForest} stopOpacity="0.01" />
+            <Stop offset="0%" stopColor={AppColors.skyCyan} stopOpacity="0.22" />
+            <Stop offset="100%" stopColor={AppColors.skyCyan} stopOpacity="0.01" />
           </LinearGradient>
         </Defs>
 
@@ -92,7 +102,7 @@ export const AqiTrendChart: React.FC<AqiTrendChartProps> = ({ points }) => {
                 y1={y}
                 x2={width - padRight}
                 y2={y}
-                stroke="#EDF0EC"
+                stroke="rgba(255, 255, 255, 0.08)"
                 strokeWidth={1}
               />
               <SvgText
@@ -107,28 +117,42 @@ export const AqiTrendChart: React.FC<AqiTrendChartProps> = ({ points }) => {
           );
         })}
 
+        {chart.coords.map((c, idx) => (
+          <Rect
+            key={`bar-${idx}`}
+            x={c.x - chart.barW / 2}
+            y={c.y}
+            width={chart.barW}
+            height={c.barH}
+            rx={2}
+            fill="rgba(56, 189, 248, 0.14)"
+          />
+        ))}
+
         <Path d={chart.areaPath} fill="url(#aqiGrad)" />
         <Path
           d={chart.linePath}
           fill="none"
-          stroke={AppColors.primaryForest}
-          strokeWidth={2.2}
+          stroke={AppColors.skyCyan}
+          strokeWidth={2}
           strokeLinecap="round"
         />
 
         {chart.coords.map((c, idx) => {
           if (idx % 4 !== 0) return null;
           return (
-            <SvgText
-              key={idx}
-              x={c.x}
-              y={height - 6}
-              fontSize={9.5}
-              fill={AppColors.secondaryText}
-              textAnchor="middle"
-            >
-              {DateFormatters.formatTime(c.point.time)}
-            </SvgText>
+            <React.Fragment key={`lbl-${idx}`}>
+              <Circle cx={c.x} cy={c.y} r={2.5} fill={AppColors.skyCyan} />
+              <SvgText
+                x={c.x}
+                y={height - 6}
+                fontSize={9.5}
+                fill={AppColors.secondaryText}
+                textAnchor="middle"
+              >
+                {DateFormatters.formatTime(c.point.time)}
+              </SvgText>
+            </React.Fragment>
           );
         })}
       </Svg>
@@ -139,7 +163,7 @@ export const AqiTrendChart: React.FC<AqiTrendChartProps> = ({ points }) => {
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    height: 148,
+    height: 152,
   },
   empty: {
     height: 120,

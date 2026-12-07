@@ -1,22 +1,35 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import React, { useState } from 'react';
+import { Image, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppColors } from '../../../core/theme/colors';
+import { AppColors, withAlpha } from '../../../core/theme/colors';
+import { AppTypography } from '../../../core/theme/typography';
 import { NavTabIndex, useFireguard } from '../../../state/FireguardContext';
 import { AirQualityScreen } from '../../air_quality/presentation/AirQualityScreen';
 import { AlertsScreen } from '../../alerts/presentation/AlertsScreen';
 import { HomeScreen } from '../../home/presentation/HomeScreen';
 import { MapScreen } from '../../map/presentation/MapScreen';
 import { ProfileScreen } from '../../profile/presentation/ProfileScreen';
+import { LocationSelectorModal } from './LocationSelectorModal';
 
-const INACTIVE_COLOR = '#6B7888';
+const LOGO_SOURCE = require('../../../../assets/logo.png');
+const INACTIVE_COLOR = '#6E7681';
 
 export const AppNavScaffold: React.FC = () => {
-  const { currentTab, setCurrentTab, strings, unreadAlertsCount, locale, setLocale } =
-    useFireguard();
+  const {
+    currentTab,
+    setCurrentTab,
+    strings,
+    unreadAlertsCount,
+    locale,
+    setLocale,
+    selectedLocation,
+    selectLocation,
+    refreshAll,
+  } = useFireguard();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
+  const [locationModalVisible, setLocationModalVisible] = useState(false);
 
   const navItems: Array<{
     index: NavTabIndex;
@@ -39,8 +52,8 @@ export const AppNavScaffold: React.FC = () => {
     },
     {
       index: 2,
-      icon: 'cloud-outline',
-      activeIcon: 'cloud',
+      icon: 'pulse-outline',
+      activeIcon: 'pulse',
       label: strings.navAirQuality,
     },
     {
@@ -57,6 +70,54 @@ export const AppNavScaffold: React.FC = () => {
       label: strings.navProfile,
     },
   ];
+
+  const topTelemetryHeader = (
+    <View style={styles.topHeader}>
+      <View style={styles.topHeaderLeft}>
+        {!isDesktop && (
+          <View style={styles.brandGroup}>
+            <Image source={LOGO_SOURCE} style={styles.brandLogoMobile} resizeMode="contain" />
+            <Text style={styles.brandText}>FIREGUARD</Text>
+          </View>
+        )}
+
+        <TouchableOpacity
+          style={styles.regionPill}
+          onPress={() => setLocationModalVisible(true)}
+          activeOpacity={0.78}
+        >
+          <Ionicons name="location-sharp" size={13} color={AppColors.skyCyan} />
+          <Text style={styles.regionPillText} numberOfLines={1}>
+            {selectedLocation.name}
+          </Text>
+          <Ionicons name="chevron-down" size={13} color={AppColors.secondaryText} />
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.topHeaderRight}>
+        <View style={styles.syncPill}>
+          <View style={styles.syncDot} />
+          <Text style={styles.syncText}>{strings.isId ? 'LIVE' : 'LIVE'}</Text>
+        </View>
+
+        <TouchableOpacity
+          style={styles.langToggle}
+          onPress={() => setLocale(locale === 'id' ? 'en' : 'id')}
+          activeOpacity={0.78}
+        >
+          <Text style={styles.langToggleText}>{locale.toUpperCase()}</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.refreshBtn}
+          onPress={() => refreshAll()}
+          accessibilityLabel={strings.mapRefresh}
+        >
+          <Ionicons name="refresh" size={15} color={AppColors.secondaryText} />
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
 
   const renderScreens = () => (
     <View style={styles.screenArea}>
@@ -83,13 +144,11 @@ export const AppNavScaffold: React.FC = () => {
       <SafeAreaView style={styles.desktopRoot} edges={['top', 'bottom', 'left', 'right']}>
         <View style={styles.sidebar}>
           <View style={styles.sidebarBrand}>
-            <View style={styles.sidebarBrandIcon}>
-              <Ionicons name="flame" size={18} color={AppColors.pureWhite} />
-            </View>
+            <Image source={LOGO_SOURCE} style={styles.brandLogoDesktop} resizeMode="contain" />
             <View style={{ flex: 1 }}>
-              <Text style={styles.sidebarBrandTitle}>FIREGUARD</Text>
+              <Text style={AppTypography.wordmark}>FIREGUARD</Text>
               <Text style={styles.sidebarBrandSub}>
-                {strings.isId ? 'Pemantau Nusantara' : 'Indonesia Sentinel'}
+                {strings.isId ? 'TELEMETRI NUSANTARA' : 'INDONESIA TELEMETRY'}
               </Text>
             </View>
           </View>
@@ -106,8 +165,8 @@ export const AppNavScaffold: React.FC = () => {
                 >
                   <Ionicons
                     name={selected ? item.activeIcon : item.icon}
-                    size={20}
-                    color={selected ? AppColors.primaryForest : INACTIVE_COLOR}
+                    size={18}
+                    color={selected ? AppColors.emberVermilion : INACTIVE_COLOR}
                   />
                   <Text
                     style={[
@@ -129,8 +188,8 @@ export const AppNavScaffold: React.FC = () => {
           </View>
 
           <View style={styles.sidebarFooter}>
-            <Text style={styles.sidebarLangTitle}>
-              {strings.isId ? 'Bahasa / Language' : 'Language / Bahasa'}
+            <Text style={[AppTypography.microLabel, { marginBottom: 8 }]}>
+              {strings.isId ? 'BAHASA' : 'LANGUAGE'}
             </Text>
             <View style={styles.langPillRow}>
               {(['id', 'en'] as const).map((code) => {
@@ -142,7 +201,7 @@ export const AppNavScaffold: React.FC = () => {
                     onPress={() => setLocale(code)}
                   >
                     <Text style={[styles.langBtnText, active && styles.langBtnTextActive]}>
-                      {code === 'id' ? '🇮🇩 ID' : '🇬🇧 EN'}
+                      {code === 'id' ? 'ID' : 'EN'}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -151,13 +210,24 @@ export const AppNavScaffold: React.FC = () => {
           </View>
         </View>
 
-        <View style={styles.desktopContent}>{renderScreens()}</View>
+        <View style={styles.desktopContent}>
+          {topTelemetryHeader}
+          {renderScreens()}
+        </View>
+
+        <LocationSelectorModal
+          visible={locationModalVisible}
+          onClose={() => setLocationModalVisible(false)}
+          selectedId={selectedLocation.id}
+          onSelect={selectLocation}
+        />
       </SafeAreaView>
     );
   }
 
   return (
     <SafeAreaView style={styles.safeRoot} edges={['top', 'left', 'right']}>
+      {topTelemetryHeader}
       {renderScreens()}
 
       <SafeAreaView edges={['bottom']} style={styles.bottomBarSafe}>
@@ -174,8 +244,8 @@ export const AppNavScaffold: React.FC = () => {
                 <View style={[styles.iconWrap, selected && styles.iconWrapActive]}>
                   <Ionicons
                     name={selected ? item.activeIcon : item.icon}
-                    size={22}
-                    color={selected ? AppColors.primaryForest : INACTIVE_COLOR}
+                    size={20}
+                    color={selected ? AppColors.emberVermilion : INACTIVE_COLOR}
                   />
                   {item.badge !== undefined && item.badge > 0 && (
                     <View style={styles.badge}>
@@ -187,8 +257,8 @@ export const AppNavScaffold: React.FC = () => {
                   style={[
                     styles.navLabel,
                     {
-                      color: selected ? AppColors.primaryForest : INACTIVE_COLOR,
-                      fontWeight: selected ? '600' : '400',
+                      color: selected ? AppColors.primaryText : INACTIVE_COLOR,
+                      fontWeight: selected ? '600' : '500',
                     },
                   ]}
                   numberOfLines={1}
@@ -200,6 +270,13 @@ export const AppNavScaffold: React.FC = () => {
           })}
         </View>
       </SafeAreaView>
+
+      <LocationSelectorModal
+        visible={locationModalVisible}
+        onClose={() => setLocationModalVisible(false)}
+        selectedId={selectedLocation.id}
+        onSelect={selectLocation}
+      />
     </SafeAreaView>
   );
 };
@@ -207,20 +284,124 @@ export const AppNavScaffold: React.FC = () => {
 const styles = StyleSheet.create({
   safeRoot: {
     flex: 1,
-    backgroundColor: AppColors.barBg,
+    backgroundColor: AppColors.bgPrimary,
   },
   desktopRoot: {
     flex: 1,
     flexDirection: 'row',
-    backgroundColor: AppColors.warmOffWhite,
+    backgroundColor: AppColors.bgPrimary,
+  },
+  topHeader: {
+    height: 52,
+    backgroundColor: AppColors.bgPrimary,
+    borderBottomWidth: 1,
+    borderBottomColor: AppColors.hairlineBorder,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  topHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+    minWidth: 0,
+  },
+  brandGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  brandLogoMobile: {
+    width: 26,
+    height: 26,
+  },
+  brandLogoDesktop: {
+    width: 34,
+    height: 34,
+  },
+  brandText: {
+    fontSize: 13,
+    fontWeight: '800',
+    letterSpacing: 1.6,
+    color: AppColors.primaryText,
+  },
+  regionPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: AppColors.surfaceCard,
+    borderWidth: 1,
+    borderColor: AppColors.hairlineBorder,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    flexShrink: 1,
+  },
+  regionPillText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: AppColors.primaryText,
+    flexShrink: 1,
+  },
+  topHeaderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  syncPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: withAlpha(AppColors.emerald, 0.12),
+    borderWidth: 1,
+    borderColor: withAlpha(AppColors.emerald, 0.28),
+    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+  },
+  syncDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: AppColors.emerald,
+  },
+  syncText: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    letterSpacing: 0.9,
+    color: AppColors.emerald,
+  },
+  langToggle: {
+    backgroundColor: AppColors.surfaceCard,
+    borderWidth: 1,
+    borderColor: AppColors.hairlineBorder,
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  langToggleText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: AppColors.primaryText,
+    letterSpacing: 0.6,
+  },
+  refreshBtn: {
+    backgroundColor: AppColors.surfaceCard,
+    borderWidth: 1,
+    borderColor: AppColors.hairlineBorder,
+    borderRadius: 6,
+    padding: 5,
   },
   sidebar: {
-    width: 236,
-    backgroundColor: AppColors.barBg,
+    width: 228,
+    backgroundColor: AppColors.bgPrimary,
     borderRightWidth: 1,
-    borderRightColor: AppColors.borderSubtle,
-    paddingHorizontal: 14,
-    paddingVertical: 18,
+    borderRightColor: AppColors.hairlineBorder,
+    paddingHorizontal: 12,
+    paddingVertical: 16,
     justifyContent: 'space-between',
   },
   sidebarBrand: {
@@ -228,74 +409,66 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: 6,
-    paddingBottom: 18,
+    paddingBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: AppColors.dividerColor,
+    borderBottomColor: AppColors.hairlineBorder,
   },
   sidebarBrandIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 9,
-    backgroundColor: AppColors.alertOrange,
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    backgroundColor: AppColors.emberVermilion,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sidebarBrandTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    letterSpacing: 2,
-    color: AppColors.pureWhite,
-  },
   sidebarBrandSub: {
-    fontSize: 11,
+    fontSize: 9.5,
+    fontWeight: '700',
+    letterSpacing: 1.1,
     color: AppColors.secondaryText,
-    marginTop: 1,
+    marginTop: 2,
   },
   sidebarNavList: {
     flex: 1,
-    marginTop: 18,
-    gap: 6,
+    marginTop: 16,
+    gap: 4,
   },
   sidebarNavItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     paddingHorizontal: 12,
-    paddingVertical: 11,
+    paddingVertical: 10,
     borderRadius: 10,
   },
   sidebarNavItemActive: {
-    backgroundColor: 'rgba(255, 122, 61, 0.14)',
+    backgroundColor: AppColors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: AppColors.hairlineBorder,
   },
   sidebarNavLabel: {
     flex: 1,
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: '500',
     color: AppColors.secondaryText,
   },
   sidebarNavLabelActive: {
-    color: AppColors.primaryForest,
+    color: AppColors.primaryText,
     fontWeight: '700',
   },
   sidebarBadge: {
-    backgroundColor: AppColors.alertOrange,
-    borderRadius: 10,
-    minWidth: 20,
-    height: 20,
-    paddingHorizontal: 6,
+    backgroundColor: AppColors.emberVermilion,
+    borderRadius: 8,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 5,
     alignItems: 'center',
     justifyContent: 'center',
   },
   sidebarFooter: {
     paddingTop: 14,
     borderTopWidth: 1,
-    borderTopColor: AppColors.dividerColor,
-  },
-  sidebarLangTitle: {
-    fontSize: 10.5,
-    fontWeight: '600',
-    color: AppColors.secondaryText,
-    marginBottom: 8,
+    borderTopColor: AppColors.hairlineBorder,
   },
   langPillRow: {
     flexDirection: 'row',
@@ -306,28 +479,29 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: AppColors.borderSubtle,
-    backgroundColor: AppColors.cardBg,
+    borderColor: AppColors.hairlineBorder,
+    backgroundColor: AppColors.surfaceCard,
     alignItems: 'center',
   },
   langBtnActive: {
-    borderColor: AppColors.primaryForest,
-    backgroundColor: 'rgba(255, 122, 61, 0.16)',
+    borderColor: withAlpha(AppColors.emberVermilion, 0.45),
+    backgroundColor: withAlpha(AppColors.emberVermilion, 0.14),
   },
   langBtnText: {
-    fontSize: 11.5,
-    fontWeight: '600',
+    fontSize: 11,
+    fontWeight: '700',
     color: AppColors.secondaryText,
+    letterSpacing: 0.8,
   },
   langBtnTextActive: {
-    color: AppColors.primaryForest,
+    color: AppColors.emberVermilion,
   },
   desktopContent: {
     flex: 1,
   },
   screenArea: {
     flex: 1,
-    backgroundColor: AppColors.warmOffWhite,
+    backgroundColor: AppColors.bgPrimary,
     position: 'relative',
   },
   tabPane: {
@@ -341,9 +515,9 @@ const styles = StyleSheet.create({
     display: 'none',
   },
   bottomBarSafe: {
-    backgroundColor: AppColors.deepForest,
+    backgroundColor: AppColors.bgPrimary,
     borderTopWidth: 1,
-    borderTopColor: '#232C38',
+    borderTopColor: AppColors.hairlineBorder,
   },
   bottomBar: {
     flexDirection: 'row',
@@ -354,27 +528,27 @@ const styles = StyleSheet.create({
   navItem: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 8,
+    paddingHorizontal: 4,
     paddingVertical: 4,
     flex: 1,
   },
   iconWrap: {
     position: 'relative',
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingVertical: 4,
-    borderRadius: 14,
+    borderRadius: 10,
   },
   iconWrapActive: {
-    backgroundColor: 'rgba(255, 122, 61, 0.16)',
+    backgroundColor: withAlpha(AppColors.emberVermilion, 0.14),
   },
   badge: {
     position: 'absolute',
-    right: 8,
+    right: 6,
     top: -2,
-    backgroundColor: AppColors.alertOrange,
-    borderRadius: 8,
-    minWidth: 15,
-    height: 15,
+    backgroundColor: AppColors.emberVermilion,
+    borderRadius: 7,
+    minWidth: 14,
+    height: 14,
     paddingHorizontal: 3,
     alignItems: 'center',
     justifyContent: 'center',
@@ -383,9 +557,10 @@ const styles = StyleSheet.create({
     color: AppColors.pureWhite,
     fontSize: 9,
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   navLabel: {
-    marginTop: 3,
-    fontSize: 11,
+    marginTop: 2,
+    fontSize: 10.5,
   },
 });

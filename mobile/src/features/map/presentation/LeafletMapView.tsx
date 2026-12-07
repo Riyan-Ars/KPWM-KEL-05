@@ -87,45 +87,34 @@ function buildLeafletHtml(props: {
       padding: 0;
       width: 100%;
       height: 100%;
-      background: #0F141A;
+      background: #090C10;
       overflow: hidden;
     }
-    .leaflet-tile-pane { filter: invert(1) hue-rotate(190deg) brightness(0.9) contrast(0.95) saturate(0.55); }
+    .leaflet-tile-pane { filter: invert(1) hue-rotate(190deg) brightness(0.88) contrast(1.02) saturate(0.55); }
     .aqi-pill {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       padding: 3px 7px;
-      border-radius: 12px;
-      border: 1.5px solid #FFFFFF;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.28);
       color: #FFFFFF;
       font-family: -apple-system, BlinkMacSystemFont, 'Roboto', sans-serif;
       font-size: 10px;
       font-weight: 700;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+      font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
     .hs-dot {
-      display: flex;
-      align-items: center;
-      justify-content: center;
       border-radius: 50%;
-      color: #FFFFFF;
-      font-weight: 700;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
     }
     .center-pin {
-      width: 26px;
-      height: 26px;
-      border-radius: 13px;
-      background: #FF7A3D;
-      border: 2px solid #FFFFFF;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: #FFFFFF;
-      font-size: 12px;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+      width: 16px;
+      height: 16px;
+      border-radius: 8px;
+      background: #38BDF8;
+      border: 2.5px solid #090C10;
+      box-shadow: 0 0 0 2px #38BDF8;
     }
   </style>
 </head>
@@ -164,9 +153,10 @@ function buildLeafletHtml(props: {
       if (cfg.showHotspots) {
         L.circle([cfg.centerLat, cfg.centerLon], {
           radius: cfg.alertRadiusKm * 1000,
-          color: 'rgba(255, 122, 61, 0.7)',
-          weight: 1.5,
-          fillColor: 'rgba(255, 122, 61, 0.08)',
+          color: 'rgba(56, 189, 248, 0.65)',
+          weight: 1.2,
+          dashArray: '4 4',
+          fillColor: 'rgba(56, 189, 248, 0.06)',
           fillOpacity: 1
         }).addTo(overlayGroup);
       }
@@ -190,20 +180,21 @@ function buildLeafletHtml(props: {
       if (cfg.showHotspots) {
         const centerIcon = L.divIcon({
           className: '',
-          iconSize: [26, 26],
-          iconAnchor: [13, 13],
-          html: '<div class="center-pin">◎</div>'
+          iconSize: [16, 16],
+          iconAnchor: [8, 8],
+          html: '<div class="center-pin"></div>'
         });
         L.marker([cfg.centerLat, cfg.centerLon], { icon: centerIcon }).addTo(overlayGroup);
 
         cfg.hotspotsPayload.forEach(function(hs) {
-          const size = hs.selected ? 34 : 24;
-          const border = hs.selected ? '3px solid #FFFFFF' : '1.5px solid rgba(255,255,255,0.85)';
+          const size = hs.selected ? 18 : 11;
+          const border = hs.selected ? '2.5px solid #FFFFFF' : '1.5px solid #090C10';
+          const ring = hs.selected ? 'box-shadow:0 0 0 3px ' + hs.color + ';' : '';
           const icon = L.divIcon({
             className: '',
             iconSize: [size, size],
             iconAnchor: [size / 2, size / 2],
-            html: '<div class="hs-dot" style="width:' + size + 'px;height:' + size + 'px;background:' + hs.color + ';border:' + border + ';font-size:' + (hs.selected ? 15 : 11) + 'px;">🔥</div>'
+            html: '<div class="hs-dot" style="width:' + size + 'px;height:' + size + 'px;background:' + hs.color + ';border:' + border + ';' + ring + '"></div>'
           });
           const marker = L.marker([hs.lat, hs.lon], { icon: icon }).addTo(overlayGroup);
           marker.on('click', function(ev) {

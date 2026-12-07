@@ -65,7 +65,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
               {title ?? strings.locationModalTitle}
             </Text>
             <TouchableOpacity onPress={onClose} hitSlop={10}>
-              <Ionicons name="close" size={22} color={AppColors.primaryText} />
+              <Ionicons name="close" size={20} color={AppColors.secondaryText} />
             </TouchableOpacity>
           </View>
           <Text style={[AppTypography.bodySmall, styles.subtitle]}>
@@ -78,7 +78,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
               value={query}
               onChangeText={setQuery}
               placeholder={strings.locationSearchPlaceholder}
-              placeholderTextColor={AppColors.secondaryText}
+              placeholderTextColor={AppColors.tertiaryText}
               style={styles.searchInput}
             />
             {query.length > 0 && (
@@ -104,21 +104,21 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
                   }}
                 >
                   <Ionicons
-                    name={isSelected ? 'checkmark-circle' : 'location-outline'}
-                    size={20}
-                    color={isSelected ? AppColors.primaryForest : AppColors.secondaryText}
+                    name={isSelected ? 'radio-button-on' : 'location-outline'}
+                    size={18}
+                    color={isSelected ? AppColors.emberVermilion : AppColors.secondaryText}
                     style={styles.rowIcon}
                   />
                   <View style={styles.rowText}>
                     <Text
                       style={[
                         styles.rowTitle,
-                        isSelected && { fontWeight: '700', color: AppColors.primaryForest },
+                        isSelected && { fontWeight: '700', color: AppColors.primaryText },
                       ]}
                     >
                       {item.name}
                     </Text>
-                    <Text style={AppTypography.bodySmall}>
+                    <Text style={[AppTypography.bodySmall, styles.coords]}>
                       {item.region} • {item.latitude.toFixed(2)}°, {item.longitude.toFixed(2)}°
                     </Text>
                   </View>
@@ -135,7 +135,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(10, 14, 19, 0.65)',
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
     justifyContent: 'flex-end',
   },
   backdropCentered: {
@@ -144,20 +144,20 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   sheet: {
-    backgroundColor: AppColors.cardBg,
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 28,
-    maxHeight: '75%',
+    backgroundColor: AppColors.surfaceCard,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 24,
+    maxHeight: '76%',
     borderWidth: 1,
-    borderColor: AppColors.borderSubtle,
+    borderColor: AppColors.hairlineBorder,
   },
   sheetCentered: {
     width: '100%',
-    maxWidth: 520,
-    borderRadius: 18,
+    maxWidth: 500,
+    borderRadius: 14,
     maxHeight: '80%',
   },
   header: {
@@ -167,19 +167,19 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     marginTop: 4,
-    marginBottom: 10,
+    marginBottom: 12,
   },
   searchWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: AppColors.warmOffWhite,
+    backgroundColor: AppColors.surfaceElevated,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: AppColors.borderSubtle,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    borderColor: AppColors.hairlineBorder,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     gap: 8,
-    marginBottom: 10,
+    marginBottom: 8,
   },
   searchInput: {
     flex: 1,
@@ -189,7 +189,7 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
-    backgroundColor: AppColors.dividerColor,
+    backgroundColor: AppColors.hairlineBorder,
   },
   row: {
     flexDirection: 'row',
@@ -207,5 +207,8 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     color: AppColors.primaryText,
     marginBottom: 2,
+  },
+  coords: {
+    fontVariant: ['tabular-nums'],
   },
 });

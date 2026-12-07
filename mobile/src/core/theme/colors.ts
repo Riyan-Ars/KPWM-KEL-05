@@ -1,38 +1,64 @@
-﻿export const AppColors = {
-  // Dark "Ember" theme (token names kept for compatibility)
-  primaryForest: '#FF7A3D',   // accent (ember orange)
-  deepForest: '#0A0E13',      // darkest background / nav
-  forestSurface: '#222B36',   // chips, subtle surfaces
-  forestHighlight: '#FF9A5C',
-  warmOffWhite: '#0F141A',    // screen background
+export const AppColors = {
+  // Tactical Obsidian Slate Palette (Watch Duty / Windy / Apple Weather inspired)
+  bgPrimary: '#090C10',
+  surfaceCard: '#11161D',
+  surfaceElevated: '#181F29',
+  hairlineBorder: 'rgba(255, 255, 255, 0.08)',
+  hairlineBorderStrong: 'rgba(255, 255, 255, 0.14)',
+
+  // Text Hierarchy
+  primaryText: '#F0F6FC',
+  secondaryText: '#8B949E',
+  tertiaryText: '#6E7681',
   pureWhite: '#FFFFFF',
-  alertOrange: '#FF6B2C',
-  secondaryText: '#8F9BAA',
-  primaryText: '#EEF2F6',
-  borderSubtle: '#273140',
-  cardBg: '#171E27',
-  barBg: '#121820',
-  dividerColor: '#242D39',
+
+  // Semantic Tactical Accents
+  emberVermilion: '#F95738', // High Risk / Fire / High Confidence Hotspot
+  amber: '#F59E0B',          // Warning / Moderate Risk / AQI Caution
+  emerald: '#10B981',        // Safe / Clear / Low Risk
+  skyCyan: '#38BDF8',        // Telemetry / Wind / Info
+
+  // Backward-compatible aliases mapped cleanly to Tactical Obsidian Slate
+  primaryForest: '#F95738',
+  deepForest: '#090C10',
+  forestSurface: '#181F29',
+  forestHighlight: '#FF785A',
+  warmOffWhite: '#090C10',
+  alertOrange: '#F95738',
+  borderSubtle: 'rgba(255, 255, 255, 0.08)',
+  cardBg: '#11161D',
+  barBg: '#090C10',
+  dividerColor: 'rgba(255, 255, 255, 0.08)',
 
   // Environmental Status Categories (Air Quality & Thermal Anomalies)
-  statusGood: '#34D399',
-  statusModerate: '#FBBF24',
+  statusGood: '#10B981',
+  statusModerate: '#F59E0B',
   statusUnhealthySensitive: '#FB923C',
-  statusUnhealthy: '#F87171',
-  statusVeryUnhealthy: '#A78BFA',
-  statusHazardous: '#E11D48',
+  statusUnhealthy: '#F95738',
+  statusVeryUnhealthy: '#EF4444',
+  statusHazardous: '#DC2626',
 
   // Satellite Hotspot confidence / thermal intensity
-  hotspotHigh: '#F43F5E',
-  hotspotNominal: '#FF7A3D',
-  hotspotLow: '#FBBF24',
+  hotspotHigh: '#F95738',
+  hotspotNominal: '#F59E0B',
+  hotspotLow: '#38BDF8',
   hotspotRadarBlue: '#38BDF8',
 } as const;
 
 export function withAlpha(hex: string, alpha: number): string {
+  if (!hex.startsWith('#') || (hex.length !== 7 && hex.length !== 4)) {
+    return hex;
+  }
   const clean = hex.replace('#', '');
-  const r = parseInt(clean.substring(0, 2), 16);
-  const g = parseInt(clean.substring(2, 4), 16);
-  const b = parseInt(clean.substring(4, 6), 16);
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean;
+  const r = parseInt(full.substring(0, 2), 16);
+  const g = parseInt(full.substring(2, 4), 16);
+  const b = parseInt(full.substring(4, 6), 16);
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }

@@ -23,7 +23,7 @@ import { formatLocationDisplayName } from '../../profile/data/locationPreset';
 import { EditorialCard } from '../../shared/widgets/EditorialCard';
 import { LeafletMapView, MapCommand, RegionalAqiPoint } from './LeafletMapView';
 
-type MapFilter = 'all' | 'highConfidenceOnly' | 'within25km' | 'within50km';
+type MapFilter = 'all' | 'highConfidenceOnly' | 'mediumConfidence' | 'within25km' | 'within50km';
 type MapLayerMode = 'combined' | 'hotspots' | 'airQuality' | 'baseOnly';
 
 const REGIONAL_AQI_POINTS: readonly RegionalAqiPoint[] = [
@@ -92,6 +92,8 @@ export const MapScreen: React.FC = () => {
           return true;
         case 'highConfidenceOnly':
           return h.confidence === 'high';
+        case 'mediumConfidence':
+          return h.confidence === 'nominal';
         case 'within25km':
           return (h.distanceKm ?? 999) <= 25.0;
         case 'within50km':
@@ -106,14 +108,13 @@ export const MapScreen: React.FC = () => {
 
   return (
     <View style={styles.root}>
-      {/* AppBar */}
-      <View style={styles.appBar}>
-        <View style={styles.appBarTitleCol}>
-          <Text style={styles.appBarTitle}>{strings.mapTitle}</Text>
-          <Text style={styles.appBarSubtitle} numberOfLines={1}>
-            {formatLocationDisplayName(selectedLocation)} ({selectedLocation.latitude.toFixed(2)}°,{' '}
-            {selectedLocation.longitude.toFixed(2)}°) • {filteredHotspots.length}{' '}
-            {strings.isId ? 'titik panas' : 'hotspots'}
+      {/* Compact Tactical Sub-bar */}
+      <View style={styles.subBar}>
+        <View style={styles.subBarLeft}>
+          <Text style={AppTypography.microLabel}>{strings.mapTitle}</Text>
+          <Text style={styles.subBarStats} numberOfLines={1}>
+            {filteredHotspots.length} {strings.isId ? 'titik panas' : 'hotspots'} •{' '}
+            {formatLocationDisplayName(selectedLocation)}
           </Text>
         </View>
         <View style={styles.appBarActions}>
@@ -122,7 +123,7 @@ export const MapScreen: React.FC = () => {
             onPress={() => sendCamera(-2.0, 118.0, 4)}
             accessibilityLabel={strings.mapGlobalReset}
           >
-            <Ionicons name="globe-outline" size={16} color={AppColors.pureWhite} />
+            <Ionicons name="globe-outline" size={14} color={AppColors.skyCyan} />
             <Text style={styles.indoBtnText}>{strings.mapIndonesiaBtn}</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -130,14 +131,14 @@ export const MapScreen: React.FC = () => {
             onPress={() => sendCamera(selectedLocation.latitude, selectedLocation.longitude, 9)}
             accessibilityLabel={strings.mapMyLocation}
           >
-            <Ionicons name="locate" size={20} color={AppColors.pureWhite} />
+            <Ionicons name="locate" size={17} color={AppColors.primaryText} />
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.iconBtn}
             onPress={() => refreshAll()}
             accessibilityLabel={strings.mapRefresh}
           >
-            <Ionicons name="refresh" size={20} color={AppColors.pureWhite} />
+            <Ionicons name="refresh" size={17} color={AppColors.primaryText} />
           </TouchableOpacity>
         </View>
       </View>
@@ -204,6 +205,7 @@ export const MapScreen: React.FC = () => {
                 [
                   [strings.mapFilterAll, 'all'],
                   [strings.mapFilterHighConf, 'highConfidenceOnly'],
+                  [strings.isId ? 'Sedang' : 'Medium', 'mediumConfidence'],
                   [strings.mapFilterWithin25km, 'within25km'],
                   [strings.mapFilterWithin50km, 'within50km'],
                 ] as const
@@ -402,54 +404,57 @@ const DetailCol: React.FC<{ title: string; value: string }> = ({ title, value })
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: AppColors.warmOffWhite,
+    backgroundColor: AppColors.bgPrimary,
   },
-  appBar: {
-    backgroundColor: AppColors.barBg,
+  subBar: {
+    backgroundColor: AppColors.surfaceCard,
+    borderBottomWidth: 1,
+    borderBottomColor: AppColors.hairlineBorder,
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
   },
-  appBarTitleCol: {
+  subBarLeft: {
     flex: 1,
-    marginRight: 8,
+    minWidth: 0,
   },
-  appBarTitle: {
+  subBarStats: {
     fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 1.2,
-    color: AppColors.pureWhite,
-  },
-  appBarSubtitle: {
-    fontSize: 11,
-    color: '#A9B8C6',
+    fontWeight: '500',
+    color: AppColors.primaryText,
     marginTop: 2,
+    fontVariant: ['tabular-nums'],
   },
   appBarActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   indoBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: AppColors.forestSurface,
+    backgroundColor: AppColors.surfaceElevated,
     borderWidth: 1,
-    borderColor: AppColors.borderSubtle,
+    borderColor: AppColors.hairlineBorder,
     borderRadius: 8,
     paddingHorizontal: 9,
-    paddingVertical: 5,
+    paddingVertical: 6,
   },
   indoBtnText: {
-    color: AppColors.pureWhite,
+    color: AppColors.primaryText,
     fontSize: 11,
     fontWeight: '600',
   },
   iconBtn: {
-    padding: 4,
+    backgroundColor: AppColors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: AppColors.hairlineBorder,
+    borderRadius: 8,
+    padding: 6,
   },
   mapContainer: {
     flex: 1,
@@ -466,20 +471,20 @@ const styles = StyleSheet.create({
     paddingRight: 16,
   },
   layerPill: {
-    backgroundColor: 'rgba(23,30,39,0.92)',
+    backgroundColor: 'rgba(17, 22, 29, 0.92)',
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 16,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: AppColors.borderSubtle,
+    borderColor: AppColors.hairlineBorder,
   },
   layerPillActive: {
-    backgroundColor: AppColors.primaryForest,
-    borderColor: AppColors.primaryForest,
+    backgroundColor: AppColors.emberVermilion,
+    borderColor: AppColors.emberVermilion,
   },
   layerPillText: {
     fontSize: 11,
-    fontWeight: '500',
+    fontWeight: '600',
     color: AppColors.primaryText,
   },
   layerPillTextActive: {
@@ -487,24 +492,24 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   filterChip: {
-    backgroundColor: 'rgba(23,30,39,0.9)',
+    backgroundColor: 'rgba(17, 22, 29, 0.92)',
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 14,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: AppColors.borderSubtle,
+    borderColor: AppColors.hairlineBorder,
   },
   filterChipActive: {
-    backgroundColor: AppColors.deepForest,
-    borderColor: AppColors.deepForest,
+    backgroundColor: AppColors.surfaceElevated,
+    borderColor: AppColors.skyCyan,
   },
   filterChipText: {
     fontSize: 10.5,
-    fontWeight: '500',
-    color: AppColors.primaryText,
+    fontWeight: '600',
+    color: AppColors.secondaryText,
   },
   filterChipTextActive: {
-    color: AppColors.pureWhite,
+    color: AppColors.skyCyan,
     fontWeight: '700',
   },
   legendWrapper: {
@@ -512,17 +517,17 @@ const styles = StyleSheet.create({
     left: 12,
   },
   legendCard: {
-    backgroundColor: 'rgba(18,24,32,0.94)',
+    backgroundColor: 'rgba(17, 22, 29, 0.94)',
     padding: 10,
-    borderRadius: 8,
-    borderWidth: 0.8,
-    borderColor: AppColors.borderSubtle,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: AppColors.hairlineBorder,
   },
   legendHeader: {
     fontSize: 9,
     fontWeight: '700',
     color: AppColors.secondaryText,
-    letterSpacing: 0.5,
+    letterSpacing: 1,
     marginBottom: 4,
   },
   legendRow: {
@@ -534,20 +539,21 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 3.5,
-    marginRight: 5,
+    marginRight: 6,
   },
   legendText: {
     fontSize: 9.5,
     color: AppColors.primaryText,
+    fontVariant: ['tabular-nums'],
   },
   legendDivider: {
     height: 1,
-    backgroundColor: AppColors.dividerColor,
+    backgroundColor: AppColors.hairlineBorder,
     marginVertical: 5,
   },
   legendAttrib: {
     fontSize: 8,
-    color: '#7C8896',
+    color: AppColors.tertiaryText,
   },
   detailModalWrapper: {
     position: 'absolute',
@@ -569,20 +575,20 @@ const styles = StyleSheet.create({
   },
   detailIconBox: {
     padding: 6,
-    borderRadius: 6,
+    borderRadius: 8,
   },
   detailHeading: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '700',
     color: AppColors.primaryText,
   },
   detailSubheading: {
-    fontSize: 10,
+    fontSize: 10.5,
     color: AppColors.secondaryText,
   },
   detailDivider: {
     height: 1,
-    backgroundColor: AppColors.dividerColor,
+    backgroundColor: AppColors.hairlineBorder,
     marginVertical: 8,
   },
   detailGridRow: {
@@ -595,12 +601,15 @@ const styles = StyleSheet.create({
   },
   detailColTitle: {
     fontSize: 9.5,
+    fontWeight: '700',
+    letterSpacing: 0.6,
     color: AppColors.secondaryText,
   },
   detailColVal: {
     marginTop: 2,
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: '600',
     color: AppColors.primaryText,
+    fontVariant: ['tabular-nums'],
   },
 });

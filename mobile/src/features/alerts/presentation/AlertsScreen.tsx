@@ -10,8 +10,10 @@ import {
 import { AppColors, withAlpha } from '../../../core/theme/colors';
 import { AppTypography } from '../../../core/theme/typography';
 import { DateFormatters } from '../../../core/utils/dateFormatters';
+import { GeoUtils } from '../../../core/utils/geoUtils';
 import { useFireguard } from '../../../state/FireguardContext';
 import {
+  AlertSeverity,
   getAlertSeverityColor,
   getAlertTypeIconName,
 } from '../data/alertModel';
@@ -20,61 +22,69 @@ import { StatusBadge } from '../../shared/widgets/StatusBadge';
 
 type AlertFilterType = 'all' | 'hotspotsOnly' | 'aqiOnly';
 
+const SEVERITY_RANK: Record<AlertSeverity, number> = {
+  critical: 0,
+  warning: 1,
+  info: 2,
+};
+
 export const AlertsScreen: React.FC = () => {
   const { strings, alerts, markAlertAsRead, markAllAlertsAsRead } = useFireguard();
   const [filter, setFilter] = useState<AlertFilterType>('all');
 
   const filteredList = useMemo(() => {
-    return alerts.filter((a) => {
-      if (filter === 'hotspotsOnly') return a.type === 'hotspotThermal';
-      if (filter === 'aqiOnly') return a.type === 'airQualityDegraded';
-      return true;
-    });
+    return alerts
+      .filter((a) => {
+        if (filter === 'hotspotsOnly') return a.type === 'hotspotThermal';
+        if (filter === 'aqiOnly') return a.type === 'airQualityDegraded';
+        return true;
+      })
+      .slice()
+      .sort((a, b) => {
+        const rankDiff = SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity];
+        if (rankDiff !== 0) return rankDiff;
+        return b.eventTime.getTime() - a.eventTime.getTime();
+      });
   }, [alerts, filter]);
 
   return (
     <View style={styles.root}>
-      {/* AppBar */}
-      <View style={styles.appBar}>
-        <View style={styles.containerMaxRow}>
-          <Text style={styles.appBarTitle}>{strings.alertsTitle.toUpperCase()}</Text>
+      {/* Sub-header & Filter Bar */}
+      <View style={styles.filterBar}>
+        <View style={[styles.containerMax, styles.filterBarInner]}>
+          <View style={styles.filterPills}>
+            {(
+              [
+                [strings.isId ? 'Semua' : 'All', 'all'],
+                [strings.isId ? 'Titik Panas' : 'Hotspots', 'hotspotsOnly'],
+                [strings.isId ? 'Kualitas Udara' : 'Air Quality', 'aqiOnly'],
+              ] as const
+            ).map(([label, type]) => {
+              const active = filter === type;
+              return (
+                <TouchableOpacity
+                  key={type}
+                  style={[styles.filterTab, active && styles.filterTabActive]}
+                  onPress={() => setFilter(type)}
+                >
+                  <Text style={[styles.filterTabText, active && styles.filterTabTextActive]}>
+                    {label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
           <TouchableOpacity onPress={markAllAlertsAsRead} hitSlop={8}>
             <Text style={styles.markAllText}>{strings.markAllRead}</Text>
           </TouchableOpacity>
         </View>
       </View>
 
-      {/* Filter Tabs */}
-      <View style={styles.filterBar}>
-        <View style={[styles.containerMax, styles.filterBarInner]}>
-          {(
-            [
-              [strings.isId ? 'Semua Peringatan' : 'All Alerts', 'all'],
-              [strings.isId ? 'Titik Panas' : 'Thermal Hotspots', 'hotspotsOnly'],
-              [strings.isId ? 'Kualitas Udara' : 'Air Quality', 'aqiOnly'],
-            ] as const
-          ).map(([label, type]) => {
-            const active = filter === type;
-            return (
-              <TouchableOpacity
-                key={type}
-                style={[styles.filterTab, active && styles.filterTabActive]}
-                onPress={() => setFilter(type)}
-              >
-                <Text style={[styles.filterTabText, active && styles.filterTabTextActive]}>
-                  {label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </View>
-      <View style={styles.divider} />
-
       {/* Disclosure strip */}
       <View style={styles.disclosure}>
         <View style={[styles.containerMax, styles.disclosureInner]}>
-          <Ionicons name="radio-outline" size={14} color={AppColors.secondaryText} />
+          <Ionicons name="radio-outline" size={14} color={AppColors.skyCyan} />
           <Text style={styles.disclosureText}>{strings.alertsDisclosure}</Text>
         </View>
       </View>
@@ -82,7 +92,7 @@ export const AlertsScreen: React.FC = () => {
       {/* List */}
       {filteredList.length === 0 ? (
         <View style={styles.emptyBox}>
-          <Ionicons name="notifications-off-outline" size={48} color="#BDC4BE" />
+          <Ionicons name="notifications-off-outline" size={44} color={AppColors.tertiaryText} />
           <Text style={styles.emptyText}>{strings.noAlerts}</Text>
         </View>
       ) : (
@@ -90,37 +100,51 @@ export const AlertsScreen: React.FC = () => {
           data={filteredList}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContent}
-          ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+          ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
           renderItem={({ item }) => {
             const sevColor = getAlertSeverityColor(item.severity);
             return (
               <EditorialCard
                 onPress={() => markAlertAsRead(item.id)}
-                padding={14}
-                borderColor={item.isRead ? AppColors.borderSubtle : withAlpha(sevColor, 0.5)}
-                borderWidth={item.isRead ? 1 : 1.5}
-                backgroundColor={item.isRead ? AppColors.pureWhite : '#1F2430'}
+                padding={0}
+                borderColor={
+                  item.isRead ? AppColors.hairlineBorder : withAlpha(sevColor, 0.35)
+                }
+                backgroundColor={
+                  item.isRead ? AppColors.surfaceCard : AppColors.surfaceElevated
+                }
               >
-                <View style={styles.alertRow}>
-                  <View
-                    style={[
-                      styles.alertIconBox,
-                      { backgroundColor: withAlpha(sevColor, 0.12) },
-                    ]}
-                  >
-                    <Ionicons
-                      name={getAlertTypeIconName(item.type) as React.ComponentProps<typeof Ionicons>['name']}
-                      size={20}
-                      color={sevColor}
-                    />
-                  </View>
+                <View style={styles.cardRow}>
+                  {/* 3px vertical left severity stripe */}
+                  <View style={[styles.severityStripe, { backgroundColor: sevColor }]} />
 
-                  <View style={styles.alertBody}>
+                  <View style={styles.cardContent}>
                     <View style={styles.alertTopRow}>
-                      <Text style={styles.alertLocation} numberOfLines={1}>
-                        {item.locationName}
-                      </Text>
-                      <StatusBadge label={item.severity} color={sevColor} />
+                      <View style={styles.locationRow}>
+                        <Ionicons
+                          name={
+                            getAlertTypeIconName(item.type) as React.ComponentProps<
+                              typeof Ionicons
+                            >['name']
+                          }
+                          size={14}
+                          color={sevColor}
+                        />
+                        <Text style={styles.alertLocation} numberOfLines={1}>
+                          {item.locationName}
+                        </Text>
+                      </View>
+
+                      <View style={styles.badgeGroup}>
+                        {item.distanceKm !== undefined && (
+                          <View style={styles.distanceBadge}>
+                            <Text style={styles.distanceText}>
+                              {GeoUtils.formatDistance(item.distanceKm, strings.isId)}
+                            </Text>
+                          </View>
+                        )}
+                        <StatusBadge label={item.severity} color={sevColor} showDot={!item.isRead} />
+                      </View>
                     </View>
 
                     <Text
@@ -158,69 +182,61 @@ export const AlertsScreen: React.FC = () => {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: AppColors.warmOffWhite,
-  },
-  appBar: {
-    backgroundColor: AppColors.barBg,
-    paddingHorizontal: 18,
-    paddingVertical: 14,
+    backgroundColor: AppColors.bgPrimary,
   },
   containerMax: {
     width: '100%',
     maxWidth: 900,
     alignSelf: 'center',
   },
-  containerMaxRow: {
-    width: '100%',
-    maxWidth: 900,
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  appBarTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 1.5,
-    color: AppColors.pureWhite,
-  },
-  markAllText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: AppColors.pureWhite,
-  },
   filterBar: {
-    backgroundColor: AppColors.cardBg,
+    backgroundColor: AppColors.surfaceCard,
+    borderBottomWidth: 1,
+    borderBottomColor: AppColors.hairlineBorder,
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
   filterBarInner: {
     flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 8,
+    flexWrap: 'wrap',
+  },
+  filterPills: {
+    flexDirection: 'row',
+    gap: 6,
   },
   filterTab: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 6,
+    borderRadius: 8,
+    backgroundColor: AppColors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: AppColors.hairlineBorder,
   },
   filterTabActive: {
-    backgroundColor: AppColors.primaryForest,
+    backgroundColor: withAlpha(AppColors.emberVermilion, 0.14),
+    borderColor: withAlpha(AppColors.emberVermilion, 0.45),
   },
   filterTabText: {
     fontSize: 11.5,
-    fontWeight: '500',
+    fontWeight: '600',
     color: AppColors.secondaryText,
   },
   filterTabTextActive: {
-    color: AppColors.pureWhite,
+    color: AppColors.emberVermilion,
     fontWeight: '700',
   },
-  divider: {
-    height: 1,
-    backgroundColor: AppColors.dividerColor,
+  markAllText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: AppColors.skyCyan,
   },
   disclosure: {
-    backgroundColor: '#171E27',
+    backgroundColor: AppColors.bgPrimary,
+    borderBottomWidth: 1,
+    borderBottomColor: AppColors.hairlineBorder,
     paddingHorizontal: 16,
     paddingVertical: 8,
   },
@@ -231,8 +247,8 @@ const styles = StyleSheet.create({
   },
   disclosureText: {
     flex: 1,
-    fontSize: 10.5,
-    color: '#9AA6B3',
+    fontSize: 11,
+    color: AppColors.secondaryText,
   },
   emptyBox: {
     flex: 1,
@@ -253,17 +269,16 @@ const styles = StyleSheet.create({
     maxWidth: 900,
     alignSelf: 'center',
   },
-  alertRow: {
+  cardRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'stretch',
   },
-  alertIconBox: {
-    padding: 8,
-    borderRadius: 8,
-    marginRight: 12,
+  severityStripe: {
+    width: 3,
   },
-  alertBody: {
+  cardContent: {
     flex: 1,
+    padding: 14,
   },
   alertTopRow: {
     flexDirection: 'row',
@@ -271,35 +286,66 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  locationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flex: 1,
+    minWidth: 0,
+  },
   alertLocation: {
     flex: 1,
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
     color: AppColors.secondaryText,
+    letterSpacing: 0.3,
+  },
+  badgeGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  distanceBadge: {
+    backgroundColor: withAlpha(AppColors.skyCyan, 0.12),
+    borderWidth: 1,
+    borderColor: withAlpha(AppColors.skyCyan, 0.3),
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+  },
+  distanceText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: AppColors.skyCyan,
+    fontVariant: ['tabular-nums'],
   },
   alertTitle: {
-    marginTop: 4,
+    marginTop: 6,
     fontSize: 14,
     color: AppColors.primaryText,
   },
   alertSummary: {
     marginTop: 4,
-    color: '#A9B4C0',
-    lineHeight: 16,
+    color: AppColors.secondaryText,
+    lineHeight: 17,
   },
   alertFooter: {
-    marginTop: 8,
+    marginTop: 10,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: AppColors.hairlineBorder,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   alertSource: {
-    fontSize: 10,
-    color: '#7C8896',
+    fontSize: 10.5,
+    color: AppColors.tertiaryText,
   },
   alertTime: {
-    fontSize: 10,
+    fontSize: 10.5,
     fontWeight: '600',
     color: AppColors.secondaryText,
+    fontVariant: ['tabular-nums'],
   },
 });
