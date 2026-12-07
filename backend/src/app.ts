@@ -66,9 +66,18 @@ export const createApp = (): Application => {
   ].find((dir) => fs.existsSync(path.join(dir, 'index.html')));
 
   if (publicDir) {
-    app.use(express.static(publicDir));
+    app.use(express.static(publicDir, { index: false }));
     app.get(/^(?!\/api\/).*/, (req: Request, res: Response, next: NextFunction) => {
       if (req.method !== 'GET') return next();
+      // Never serve index.html for missing static assets (JS/CSS/fonts/images)
+      if (
+        req.path.startsWith('/_expo/') ||
+        req.path.startsWith('/assets/') ||
+        /\.[a-z0-9]+$/i.test(req.path)
+      ) {
+        return next();
+      }
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
       res.sendFile(path.join(publicDir, 'index.html'));
     });
   }
