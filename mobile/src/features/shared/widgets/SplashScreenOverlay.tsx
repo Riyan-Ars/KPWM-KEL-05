@@ -346,7 +346,7 @@ export const SplashScreenOverlay: React.FC = () => {
 
     // 10. Live 0% -> 100% satellite telemetry counter
     const bootStart = Date.now();
-    const bootDuration = 2550;
+    const bootDuration = 1250;
     const pctInterval = setInterval(() => {
       const elapsed = Date.now() - bootStart;
       const t = Math.min(1, Math.max(0, (elapsed - 160) / bootDuration));
@@ -384,7 +384,7 @@ export const SplashScreenOverlay: React.FC = () => {
         sparkLoops.forEach((l) => l.stop());
         setVisible(false);
       });
-    }, 3050);
+    }, 1800);
 
     return () => {
       clearInterval(pctInterval);
@@ -452,22 +452,15 @@ export const SplashScreenOverlay: React.FC = () => {
 
   const isId = locale === 'id';
   const isReady = bootPct >= 96;
+  // Label netral: splash hanya animasi singkat, bukan proses koneksi nyata.
   const bootStatusLabel =
-    bootPct < 34
+    bootPct < 96
       ? isId
-        ? 'MENGHUBUNGKAN SATELIT NASA FIRMS...'
-        : 'LINKING NASA FIRMS VIIRS/MODIS...'
-      : bootPct < 68
-        ? isId
-          ? 'KALIBRASI SENSOR UDARA ECMWF CAMS...'
-          : 'CALIBRATING ECMWF CAMS SENSORS...'
-        : bootPct < 96
-          ? isId
-            ? 'MEMINDAI GRID TERMAL INDONESIA...'
-            : 'SCANNING INDONESIA THERMAL GRID...'
-          : isId
-            ? 'SISTEM AKTIF • TELEMETRI SIAP'
-            : 'SYSTEM LOCKED • TELEMETRY READY';
+        ? 'Menyiapkan data terbaru…'
+        : 'Preparing latest data…'
+      : isId
+        ? 'Siap'
+        : 'Ready';
 
   const activeSegments = Math.round((bootPct / 100) * SEGMENT_COUNT);
   const progressAccent = isReady
@@ -751,8 +744,8 @@ export const SplashScreenOverlay: React.FC = () => {
           />
           <Text style={styles.taglineText}>
             {isId
-              ? 'INTELIJEN SATELIT TERMAL & UDARA'
-              : 'THERMAL & AIR SATELLITE INTELLIGENCE'}
+              ? 'PANTAU TITIK API & UDARA'
+              : 'FIRE HOTSPOT & AIR MONITORING'}
           </Text>
         </Animated.View>
 
@@ -776,9 +769,7 @@ export const SplashScreenOverlay: React.FC = () => {
             >
               {bootStatusLabel}
             </Text>
-            <Text style={[styles.pctText, { color: progressAccent }]}>
-              {String(bootPct).padStart(2, '0')}%
-            </Text>
+            <Text style={[styles.pctText, { color: progressAccent }]}> </Text>
           </View>
 
           <View style={styles.segmentsRow}>
