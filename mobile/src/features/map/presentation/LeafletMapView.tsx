@@ -115,6 +115,17 @@ function buildLeafletHtml(props: {
     .hs-dot {
       border-radius: 50%;
     }
+    .hs-flame {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      filter: drop-shadow(0 0 6px rgba(240, 82, 82, 0.85));
+      animation: flamePulse 1.4s ease-in-out infinite;
+    }
+    @keyframes flamePulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.12); }
+    }
     .center-pin {
       width: 14px;
       height: 14px;
@@ -194,18 +205,31 @@ function buildLeafletHtml(props: {
         L.marker([cfg.centerLat, cfg.centerLon], { icon: centerIcon }).addTo(overlayGroup);
 
         cfg.hotspotsPayload.forEach(function(hs) {
-          const size = hs.selected ? 18 : 11;
-          const border = hs.selected ? '2.5px solid #FFFFFF' : '1.5px solid #090C10';
-          const ring = hs.selected ? 'box-shadow:0 0 0 3px ' + hs.color + ';' : '';
-          const icon = L.divIcon({
-            className: '',
-            iconSize: [size, size],
-            iconAnchor: [size / 2, size / 2],
-            html: '<div class="hs-dot" style="width:' + size + 'px;height:' + size + 'px;background:' + hs.color + ';border:' + border + ';' + ring + '"></div>'
-          });
-          const marker = L.marker([hs.lat, hs.lon], { icon: icon }).addTo(overlayGroup);
+          let icon;
+          if (hs.selected) {
+            icon = L.divIcon({
+              className: '',
+              iconSize: [30, 34],
+              iconAnchor: [15, 28],
+              html: '<div class="hs-flame"><svg width="30" height="34" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12.5 2C12.5 2 17 6.2 17 11.2C17 12.6 16.5 13.8 15.7 14.8C16.2 13.7 16.1 12.2 15.3 11.1C15.3 11.1 14.8 13.1 13.2 13.8C13.6 12.1 13.1 10.1 11.7 8.8C11.7 8.8 11.5 11.3 9.7 12.7C8.6 13.5 8 14.8 8 16.2C8 18.8 10 21 12.5 21C16.1 21 19 18.1 19 14.5C19 9.5 14.8 4.4 12.5 2Z" fill="' + hs.color + '" stroke="#FFFFFF" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 13.5C12 13.5 14.2 15.3 14.2 17.3C14.2 18.6 13.2 19.6 12 19.6C10.8 19.6 9.8 18.6 9.8 17.3C9.8 15.8 11 14.4 12 13.5Z" fill="#FDE047"/></svg></div>'
+            });
+          } else {
+            const size = 11;
+            const border = '1.5px solid #090C10';
+            icon = L.divIcon({
+              className: '',
+              iconSize: [size, size],
+              iconAnchor: [size / 2, size / 2],
+              html: '<div class="hs-dot" style="width:' + size + 'px;height:' + size + 'px;background:' + hs.color + ';border:' + border + ';"></div>'
+            });
+          }
+          const marker = L.marker([hs.lat, hs.lon], {
+            icon: icon,
+            zIndexOffset: hs.selected ? 1000 : 0
+          }).addTo(overlayGroup);
           marker.on('click', function(ev) {
             L.DomEvent.stopPropagation(ev);
+            map.panTo([hs.lat, hs.lon], { animate: true });
             emit({ type: 'hotspotTap', id: hs.id });
           });
         });
@@ -238,6 +262,8 @@ function buildLeafletHtml(props: {
         const data = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
         if (data && data.type === 'moveMapTo') {
           window.moveMapTo(data.lat, data.lon, data.zoom);
+        } else if (data && data.type === 'updateMapState' && data.payload) {
+          window.updateMapState(data.payload);
         }
       } catch (_) {}
     });
@@ -297,22 +323,29 @@ export const LeafletMapView: React.FC<LeafletMapViewProps> = ({
     ],
   );
 
-  const initialHtml = useMemo(() => buildLeafletHtml(payload), [
-    Platform.OS === 'web' ? payload : undefined,
-  ]);
+  const initialPayloadRef = useRef(payload);
+  // HTML cukup dibuat sekali agar iframe di web tidak reload dan reset kamera ke kota.
+  const initialHtml = useMemo(() => buildLeafletHtml(initialPayloadRef.current), []);
 
-  const syncPayloadToWebView = React.useCallback(() => {
-    if (Platform.OS !== 'web' && webViewRef.current) {
+  const syncPayloadToMap = React.useCallback(() => {
+    if (Platform.OS === 'web') {
+      iframeRef.current?.contentWindow?.postMessage(
+        JSON.stringify({ type: 'updateMapState', payload }),
+        '*',
+      );
+      return;
+    }
+    if (webViewRef.current) {
       webViewRef.current.injectJavaScript(
         `window.updateMapState && window.updateMapState(${JSON.stringify(payload)}); true;`,
       );
     }
   }, [payload]);
 
-  // Update markers & radius smoothly on native without reloading tiles
+  // Update marker & radius tanpa reload tile atau reset posisi kamera
   React.useEffect(() => {
-    syncPayloadToWebView();
-  }, [syncPayloadToWebView]);
+    syncPayloadToMap();
+  }, [syncPayloadToMap]);
 
   // Execute camera movement commands
   React.useEffect(() => {
@@ -373,6 +406,7 @@ export const LeafletMapView: React.FC<LeafletMapViewProps> = ({
         <iframe
           ref={iframeRef}
           srcDoc={initialHtml}
+          onLoad={syncPayloadToMap}
           style={{ width: '100%', height: '100%', border: 'none' }}
           title="FIREGUARD Interactive Radar Map"
         />
@@ -391,7 +425,7 @@ export const LeafletMapView: React.FC<LeafletMapViewProps> = ({
         domStorageEnabled
         mixedContentMode="compatibility"
         setSupportMultipleWindows={false}
-        onLoadEnd={syncPayloadToWebView}
+        onLoadEnd={syncPayloadToMap}
         onMessage={(event: WebViewMessageEvent) =>
           handlePayloadMessage(event.nativeEvent.data)
         }
