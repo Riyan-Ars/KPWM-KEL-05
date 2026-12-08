@@ -106,10 +106,10 @@ export const AppTypography = StyleSheet.create({
   },
   bodySmall: {
     fontFamily: FontFamily.sans,
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '400',
     color: AppColors.secondaryText,
-    lineHeight: 16,
+    lineHeight: 17,
   },
   monoCoord: {
     fontFamily: FontFamily.mono,

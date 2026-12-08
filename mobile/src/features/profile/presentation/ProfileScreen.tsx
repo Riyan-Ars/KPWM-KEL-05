@@ -131,8 +131,8 @@ export const ProfileScreen: React.FC = () => {
         : 'ONLINE'
       : backendStatus === 'offline'
         ? isId
-          ? 'FALLBACK LOKAL'
-          : 'FALLBACK'
+          ? 'TIDAK TERHUBUNG'
+          : 'OFFLINE'
         : isId
           ? 'MEMERIKSA'
           : 'CHECKING';
@@ -143,14 +143,20 @@ export const ProfileScreen: React.FC = () => {
         <View style={styles.containerMax}>
           {/* Backend Health & Sync Status */}
           <SectionHeader
-            title={isId ? 'STATUS GATEWAY & SINKRONISASI' : 'BACKEND HEALTH & SYNC'}
+            title={isId ? 'Status data' : 'Data status'}
           />
           <EditorialCard padding={16}>
             <View style={styles.healthRow}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.healthTitle}>FIREGUARD Gateway API</Text>
-                <Text style={styles.healthSub} numberOfLines={1}>
-                  {AppConfig.defaultBaseUrl}
+                <Text style={styles.healthTitle}>{isId ? 'Server data FIREGUARD' : 'FIREGUARD data server'}</Text>
+                <Text style={styles.healthSub}>
+                  {backendStatus === 'offline'
+                    ? isId
+                      ? 'Server tidak terjangkau. Data yang tampil mungkin tidak terbaru.'
+                      : 'Server unreachable. Data shown may be out of date.'
+                    : isId
+                      ? 'Sumber data titik api dan udara'
+                      : 'Source of hotspot and air data'}
                 </Text>
                 <Text style={styles.healthTime}>
                   {strings.updatedLabel}: {DateFormatters.timeAgo(lastUpdatedAt, isId)}
@@ -160,14 +166,15 @@ export const ProfileScreen: React.FC = () => {
                 <StatusBadge label={healthLabel} color={healthColor} />
                 <TouchableOpacity
                   style={styles.syncBtn}
+                  accessibilityRole="button"
                   onPress={() => {
                     checkBackendHealth();
                     refreshAll();
                   }}
                 >
-                  <Ionicons name="refresh" size={14} color={AppColors.skyCyan} />
+                  <Ionicons name="refresh" size={16} color={AppColors.skyCyan} />
                   <Text style={styles.syncBtnText}>
-                    {isId ? 'Uji & Segarkan' : 'Check & Sync'}
+                    {isId ? 'Segarkan' : 'Refresh'}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -177,7 +184,7 @@ export const ProfileScreen: React.FC = () => {
           <View style={styles.gap16} />
 
           {/* Monitoring Zone */}
-          <SectionHeader title={strings.monitoringZone.toUpperCase()} />
+          <SectionHeader title={strings.monitoringZone} />
           <EditorialCard padding={16}>
             <View style={styles.zoneHeader}>
               <View style={{ flex: 1 }}>
@@ -220,12 +227,12 @@ export const ProfileScreen: React.FC = () => {
 
           {/* Alert Radius */}
           <SectionHeader
-            title={isId ? 'RADIUS DETEKSI PERINGATAN' : 'ALERT DETECTION RADIUS'}
+            title={isId ? 'Radius peringatan' : 'Alert radius'}
           />
           <EditorialCard padding={16}>
             <View style={styles.radiusHeader}>
               <Text style={styles.radiusLabel}>
-                {isId ? 'Radius Anomali Termal' : 'Thermal Anomaly Radius'}
+                {isId ? 'Radius titik api' : 'Hotspot radius'}
               </Text>
               <View style={styles.radiusChip}>
                 <Text style={styles.radiusChipText}>{Math.round(alertRadiusKm)} km</Text>
@@ -244,7 +251,7 @@ export const ProfileScreen: React.FC = () => {
             />
             <Text style={AppTypography.bodySmall}>
               {isId
-                ? 'Titik panas di luar radius ini tidak dihitung sebagai ancaman terdekat di ringkasan utama.'
+                ? 'Titik api di luar radius ini tidak dihitung sebagai ancaman terdekat di ringkasan utama.'
                 : 'Thermal anomalies beyond this distance are excluded from local proximity risk counts.'}
             </Text>
           </EditorialCard>
@@ -252,7 +259,7 @@ export const ProfileScreen: React.FC = () => {
           <View style={styles.gap16} />
 
           {/* Language Selection */}
-          <SectionHeader title={strings.languageSelect.toUpperCase()} />
+          <SectionHeader title={strings.languageSelect} />
           <EditorialCard padding={16}>
             <View style={styles.langRow}>
               <View style={styles.langLabelRow}>
@@ -269,6 +276,8 @@ export const ProfileScreen: React.FC = () => {
                       key={code}
                       style={[styles.segmentBtn, active && styles.segmentBtnActive]}
                       onPress={() => setLocale(code)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
                     >
                       <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
                         {code.toUpperCase()}
@@ -284,18 +293,18 @@ export const ProfileScreen: React.FC = () => {
 
           {/* Notification Preferences */}
           <SectionHeader
-            title={isId ? 'PREFERENSI NOTIFIKASI' : 'NOTIFICATION PREFERENCES'}
+            title={isId ? 'Notifikasi' : 'Notifications'}
           />
           <EditorialCard padding={0}>
             <View style={styles.switchRow}>
               <View style={styles.switchTextCol}>
                 <Text style={styles.switchTitle}>
-                  {isId ? 'Peringatan Titik Api Aktif' : 'Thermal Hotspot Alerts'}
+                  {isId ? 'Peringatan titik api' : 'Fire hotspot alerts'}
                 </Text>
                 <Text style={styles.switchSub}>
                   {isId
-                    ? 'Beri tahu ketika anomali berkeyakinan tinggi terdeteksi dalam radius'
-                    : 'Notify when high-confidence anomalies appear within radius'}
+                    ? 'Beri tahu saat titik api berkeyakinan tinggi terdeteksi dalam radius'
+                    : 'Notify when high-confidence hotspots appear within radius'}
                 </Text>
               </View>
               <Switch
@@ -309,12 +318,12 @@ export const ProfileScreen: React.FC = () => {
             <View style={styles.switchRow}>
               <View style={styles.switchTextCol}>
                 <Text style={styles.switchTitle}>
-                  {isId ? 'Peringatan Udara Tidak Sehat' : 'Unhealthy Air Quality Warnings'}
+                  {isId ? 'Peringatan udara tidak sehat' : 'Unhealthy air warnings'}
                 </Text>
                 <Text style={styles.switchSub}>
                   {isId
-                    ? 'Beri tahu jika indeks AQI melampaui ambang batas 100 di zona pantau'
-                    : 'Notify when US EPA AQI exceeds 100 in the selected basin'}
+                    ? 'Beri tahu jika AQI di lokasi pantau melebihi 100 (tidak sehat bagi kelompok sensitif)'
+                    : 'Notify when AQI at your location exceeds 100 (unhealthy for sensitive groups)'}
                 </Text>
               </View>
               <Switch
@@ -329,7 +338,7 @@ export const ProfileScreen: React.FC = () => {
           <View style={styles.gap16} />
 
           {/* Data Sources & Attribution */}
-          <SectionHeader title={strings.dataAttribution.toUpperCase()} />
+          <SectionHeader title={strings.dataAttribution} />
           <EditorialCard padding={16}>
             <AttributionRow
               title="NASA FIRMS"
@@ -350,7 +359,7 @@ export const ProfileScreen: React.FC = () => {
           <View style={styles.gap16} />
 
           {/* Scientific Disclaimers */}
-          <SectionHeader title={strings.disclaimerTitle.toUpperCase()} />
+          <SectionHeader title={strings.disclaimerTitle} />
           <EditorialCard padding={16}>
             <Text style={styles.disclaimerHeading}>
               {isId ? 'Pernyataan Satelit' : 'Satellite Thermal Detection'}
@@ -408,10 +417,9 @@ const styles = StyleSheet.create({
     height: 16,
   },
   sectionHeader: {
-    fontSize: 10.5,
+    fontSize: 15,
     fontWeight: '700',
-    color: AppColors.secondaryText,
-    letterSpacing: 1.2,
+    color: AppColors.primaryText,
     marginBottom: 8,
   },
   healthRow: {
@@ -428,13 +436,13 @@ const styles = StyleSheet.create({
   },
   healthSub: {
     marginTop: 2,
-    fontSize: 11.5,
-    color: AppColors.skyCyan,
-    fontVariant: ['tabular-nums'],
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: AppColors.secondaryText,
   },
   healthTime: {
     marginTop: 4,
-    fontSize: 11,
+    fontSize: 12,
     color: AppColors.secondaryText,
     fontVariant: ['tabular-nums'],
   },
@@ -450,11 +458,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: AppColors.hairlineBorder,
     borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    minHeight: 44,
   },
   syncBtnText: {
-    fontSize: 11.5,
+    fontSize: 13,
     fontWeight: '600',
     color: AppColors.skyCyan,
   },
@@ -486,15 +494,16 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   segmentBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 16,
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: AppColors.surfaceElevated,
   },
   segmentBtnActive: {
     backgroundColor: AppColors.pureWhite,
   },
   segmentText: {
-    fontSize: 11.5,
+    fontSize: 13,
     fontWeight: '700',
     color: AppColors.secondaryText,
   },
@@ -513,7 +522,10 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   gpsBtn: {
-    padding: 7,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: AppColors.surfaceElevated,
     borderRadius: 8,
     borderWidth: 1,
@@ -522,11 +534,12 @@ const styles = StyleSheet.create({
   changeBtn: {
     backgroundColor: AppColors.pureWhite,
     borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingHorizontal: 16,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   changeBtnText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     color: AppColors.inkDark,
   },
@@ -581,7 +594,8 @@ const styles = StyleSheet.create({
   },
   switchSub: {
     marginTop: 2,
-    fontSize: 11.5,
+    fontSize: 12.5,
+    lineHeight: 18,
     color: AppColors.secondaryText,
   },
   attribTitle: {
@@ -591,7 +605,7 @@ const styles = StyleSheet.create({
   },
   attribDesc: {
     marginTop: 2,
-    fontSize: 11.5,
+    fontSize: 12,
     color: AppColors.secondaryText,
   },
   disclaimerHeading: {
