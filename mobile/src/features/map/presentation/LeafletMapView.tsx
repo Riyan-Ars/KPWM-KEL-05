@@ -161,7 +161,17 @@ function buildLeafletHtml(props: {
       }
     }
 
+    let currentCfg = init;
+
     map.on('click', function() {
+      if (currentCfg && currentCfg.hotspotsPayload) {
+        currentCfg = Object.assign({}, currentCfg, {
+          hotspotsPayload: currentCfg.hotspotsPayload.map(function(item) {
+            return Object.assign({}, item, { selected: false });
+          })
+        });
+        renderOverlays(currentCfg);
+      }
       emit({ type: 'mapTap' });
     });
 
@@ -229,7 +239,15 @@ function buildLeafletHtml(props: {
           }).addTo(overlayGroup);
           marker.on('click', function(ev) {
             L.DomEvent.stopPropagation(ev);
-            map.panTo([hs.lat, hs.lon], { animate: true });
+            map.setView([hs.lat, hs.lon], Math.max(map.getZoom(), 9), { animate: true });
+            if (currentCfg && currentCfg.hotspotsPayload) {
+              currentCfg = Object.assign({}, currentCfg, {
+                hotspotsPayload: currentCfg.hotspotsPayload.map(function(item) {
+                  return Object.assign({}, item, { selected: item.id === hs.id });
+                })
+              });
+              renderOverlays(currentCfg);
+            }
             emit({ type: 'hotspotTap', id: hs.id });
           });
         });
@@ -242,6 +260,7 @@ function buildLeafletHtml(props: {
     let lastCenterLon = init.centerLon;
 
     window.updateMapState = function(nextCfg) {
+      currentCfg = nextCfg;
       renderOverlays(nextCfg);
       if (
         Math.abs(nextCfg.centerLat - lastCenterLat) > 0.0001 ||
@@ -324,8 +343,12 @@ export const LeafletMapView: React.FC<LeafletMapViewProps> = ({
   );
 
   const initialPayloadRef = useRef(payload);
-  // HTML cukup dibuat sekali agar iframe di web tidak reload dan reset kamera ke kota.
+  // HTML dan source object dibuat sekali agar WebView/iframe tidak reload dan reset kamera ke kota.
   const initialHtml = useMemo(() => buildLeafletHtml(initialPayloadRef.current), []);
+  const webViewSource = useMemo(
+    () => ({ html: initialHtml, baseUrl: 'https://fireguard.app/' }),
+    [initialHtml],
+  );
 
   const syncPayloadToMap = React.useCallback(() => {
     if (Platform.OS === 'web') {
@@ -419,7 +442,7 @@ export const LeafletMapView: React.FC<LeafletMapViewProps> = ({
       <NativeWebView
         ref={webViewRef}
         originWhitelist={['*']}
-        source={{ html: initialHtml, baseUrl: 'https://fireguard.app/' }}
+        source={webViewSource}
         style={styles.webview}
         javaScriptEnabled
         domStorageEnabled
