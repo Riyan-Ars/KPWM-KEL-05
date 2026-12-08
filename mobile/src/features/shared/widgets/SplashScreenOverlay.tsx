@@ -481,10 +481,6 @@ export const SplashScreenOverlay: React.FC = () => {
       pointerEvents="none"
       style={[styles.overlay, { opacity: overlayOpacity }]}
     >
-      {/* Dual-tone Ambient Backdrop Glows (Ember Left + Bio Lime Right) */}
-      <View style={styles.ambientEmberGlow} />
-      <View style={styles.ambientLimeGlow} />
-
       <Animated.View
         style={[
           styles.centerStage,
@@ -829,22 +825,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
     zIndex: 9999,
-  },
-  ambientEmberGlow: {
-    position: 'absolute',
-    width: 280,
-    height: 280,
-    borderRadius: 140,
-    backgroundColor: 'rgba(240, 82, 82, 0.055)',
-    transform: [{ translateX: -75 }, { translateY: -60 }],
-  },
-  ambientLimeGlow: {
-    position: 'absolute',
-    width: 260,
-    height: 260,
-    borderRadius: 130,
-    backgroundColor: 'rgba(74, 222, 128, 0.045)',
-    transform: [{ translateX: 80 }, { translateY: -35 }],
   },
   centerStage: {
     alignItems: 'center',
