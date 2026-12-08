@@ -166,11 +166,18 @@ export const AlertsScreen: React.FC = () => {
                     </Text>
                   </View>
 
-                  <StatusBadge
-                    label={item.severity}
-                    color={sevColor}
-                    showDot={!item.isRead}
-                  />
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <StatusBadge
+                      label={item.severity}
+                      color={sevColor}
+                      showDot={!item.isRead}
+                    />
+                    <Ionicons
+                      name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                      size={15}
+                      color={AppColors.tertiaryText}
+                    />
+                  </View>
                 </View>
 
                 <View style={styles.chipsRow}>
@@ -282,6 +289,7 @@ const styles = StyleSheet.create({
   },
   filterPills: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     marginTop: 12,
   },

@@ -95,46 +95,54 @@ export const AirQualityScreen: React.FC = () => {
             />
           </View>
 
-          {/* Dual Gauges Hero Card */}
+          {/* Dual Gauges Hero Card — compact & balanced on both Desktop and Mobile */}
           <EditorialCard padding={18}>
-            <View style={styles.gaugesRow}>
-              <RadialArcGauge
-                title="US EPA AQI"
-                topRightTag="Max 300"
-                valueText={String(airQuality.usAqi)}
-                unitText={getAqiCategoryLabel(airQuality.usAqi, isId)}
-                progress={Math.min(1, airQuality.usAqi / 300)}
-                accentColor={aqiColor}
-                size={122}
-              />
-              <LiquidCircleGauge
-                title="PM2.5"
-                topRightTag={
-                  airQuality.europeanAqi !== undefined
-                    ? `EAQI ${airQuality.europeanAqi}`
-                    : 'ECMWF'
-                }
-                valueText={airQuality.pm2_5.toFixed(1)}
-                unitText="µg/m³"
-                fillRatio={Math.min(0.95, airQuality.pm2_5 / 90)}
-                fillColor={pm25Status.color}
-                size={122}
-              />
-            </View>
+            <View style={[styles.heroSplit, isWide && styles.heroSplitWide]}>
+              <View style={[styles.gaugesRow, isWide && styles.gaugesRowWide]}>
+                <RadialArcGauge
+                  title="US EPA AQI"
+                  topRightTag="Max 300"
+                  valueText={String(airQuality.usAqi)}
+                  unitText={getAqiCategoryLabel(airQuality.usAqi, isId)}
+                  progress={Math.min(1, airQuality.usAqi / 300)}
+                  accentColor={aqiColor}
+                  size={120}
+                />
+                <LiquidCircleGauge
+                  title="PM2.5"
+                  topRightTag={
+                    airQuality.europeanAqi !== undefined
+                      ? `EAQI ${airQuality.europeanAqi}`
+                      : 'ECMWF'
+                  }
+                  valueText={airQuality.pm2_5.toFixed(1)}
+                  unitText="µg/m³"
+                  fillRatio={Math.min(0.92, Math.max(0.16, airQuality.pm2_5 / 75))}
+                  fillColor={pm25Status.color}
+                  size={120}
+                />
+              </View>
 
-            <View
-              style={[
-                styles.adviceCallout,
-                {
-                  backgroundColor: withAlpha(aqiColor, 0.09),
-                  borderColor: withAlpha(aqiColor, 0.25),
-                },
-              ]}
-            >
-              <Ionicons name="information-circle-outline" size={16} color={aqiColor} />
-              <Text style={styles.adviceText}>
-                {getAqiShortHealthAdvice(airQuality.usAqi, isId)}
-              </Text>
+              <View
+                style={[
+                  styles.adviceCallout,
+                  isWide && styles.adviceCalloutWide,
+                  {
+                    backgroundColor: withAlpha(aqiColor, 0.09),
+                    borderColor: withAlpha(aqiColor, 0.25),
+                  },
+                ]}
+              >
+                <Ionicons name="shield-checkmark-outline" size={18} color={aqiColor} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.adviceHeading, { color: aqiColor }]}>
+                    {airQuality.standardName}
+                  </Text>
+                  <Text style={styles.adviceText}>
+                    {getAqiShortHealthAdvice(airQuality.usAqi, isId)}
+                  </Text>
+                </View>
+              </View>
             </View>
           </EditorialCard>
 
@@ -308,18 +316,40 @@ const styles = StyleSheet.create({
     color: AppColors.secondaryText,
     fontVariant: ['tabular-nums'],
   },
+  heroSplit: {
+    width: '100%',
+  },
+  heroSplitWide: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: 14,
+  },
   gaugesRow: {
     flexDirection: 'row',
     gap: 10,
   },
+  gaugesRowWide: {
+    width: 410,
+  },
   adviceCallout: {
     marginTop: 14,
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
-    padding: 12,
+    padding: 14,
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 10,
+  },
+  adviceCalloutWide: {
+    flex: 1,
+    marginTop: 0,
+    alignItems: 'center',
+  },
+  adviceHeading: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+    marginBottom: 4,
   },
   adviceText: {
     flex: 1,

@@ -355,18 +355,19 @@ export const AppNavScaffold: React.FC = () => {
   }
 
   // Mobile Layout (< 768px) with Horizontal Sliding Pill Indicator
-  const innerBarWidth = Math.max(200, mobileBarWidth - 12);
+  const horizontalPad = 8;
+  const innerBarWidth = Math.max(200, mobileBarWidth - horizontalPad * 2);
   const slotWidth = innerBarWidth / 5;
   const pillWidth = 48;
-  const mobilePillOffset = (slotWidth - pillWidth) / 2;
+  const baseLeft = horizontalPad + (slotWidth - pillWidth) / 2;
   const mobileIndicatorX = navAnim.interpolate({
     inputRange: [0, 1, 2, 3, 4],
     outputRange: [
-      mobilePillOffset,
-      slotWidth + mobilePillOffset,
-      slotWidth * 2 + mobilePillOffset,
-      slotWidth * 3 + mobilePillOffset,
-      slotWidth * 4 + mobilePillOffset,
+      baseLeft,
+      baseLeft + slotWidth,
+      baseLeft + slotWidth * 2,
+      baseLeft + slotWidth * 3,
+      baseLeft + slotWidth * 4,
     ],
   });
 
@@ -395,16 +396,14 @@ export const AppNavScaffold: React.FC = () => {
         </View>
 
         <View style={styles.mobileTopRight}>
-          {airQuality && (
-            <TouchableOpacity
-              style={styles.mobileMiniKpi}
-              onPress={() => setCurrentTab(2)}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.mobileMiniKpiLabel}>AQI</Text>
-              <Text style={styles.mobileMiniKpiVal}>{airQuality.usAqi}</Text>
-            </TouchableOpacity>
-          )}
+          <TouchableOpacity
+            style={styles.mobileSearchBtn}
+            onPress={() => setLocationModalVisible(true)}
+            hitSlop={6}
+            accessibilityLabel={strings.locationSearchPlaceholder}
+          >
+            <Ionicons name="search-outline" size={15} color={AppColors.secondaryText} />
+          </TouchableOpacity>
 
           <TouchableOpacity
             style={styles.mobileIconChip}
@@ -425,6 +424,54 @@ export const AppNavScaffold: React.FC = () => {
             </Animated.View>
           </TouchableOpacity>
         </View>
+      </View>
+
+      {/* Mobile Haulix Live KPI Ribbon */}
+      <View style={styles.mobileKpiRibbon}>
+        <TouchableOpacity
+          style={styles.mobileRibbonChip}
+          onPress={() => setCurrentTab(1)}
+          activeOpacity={0.8}
+        >
+          <Ionicons name="flame" size={12} color={AppColors.emberVermilion} />
+          <Text style={styles.mobileRibbonLabel}>
+            {strings.isId ? 'Nasional' : 'National'}
+          </Text>
+          <Text style={styles.mobileRibbonVal}>{hotspots.length}</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.mobileRibbonChip}
+          onPress={() => setCurrentTab(1)}
+          activeOpacity={0.8}
+        >
+          <Ionicons
+            name="radio-button-on"
+            size={12}
+            color={withinRadiusCount > 0 ? AppColors.amberGold : AppColors.signalLime}
+          />
+          <Text style={styles.mobileRibbonLabel}>{Math.round(alertRadiusKm)}km</Text>
+          <Text style={styles.mobileRibbonVal}>{withinRadiusCount}</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.mobileRibbonChip}
+          onPress={() => setCurrentTab(2)}
+          activeOpacity={0.8}
+        >
+          <Ionicons name="pulse" size={12} color={AppColors.signalLime} />
+          <Text style={styles.mobileRibbonLabel}>AQI</Text>
+          <Text style={styles.mobileRibbonVal}>
+            {airQuality ? airQuality.usAqi : '—'}
+          </Text>
+        </TouchableOpacity>
+
+        {weather && (
+          <View style={styles.mobileRibbonChip}>
+            <Ionicons name="thermometer-outline" size={12} color={AppColors.amberGold} />
+            <Text style={styles.mobileRibbonVal}>{weather.temperature.toFixed(1)}°</Text>
+          </View>
+        )}
       </View>
 
       {renderScreens()}
@@ -775,26 +822,49 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
-  mobileMiniKpi: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
+  mobileSearchBtn: {
     backgroundColor: AppColors.surfaceCard,
     borderWidth: 1,
     borderColor: AppColors.hairlineBorder,
     borderRadius: 8,
     paddingHorizontal: 8,
+    paddingVertical: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mobileKpiRibbon: {
+    backgroundColor: '#0E1013',
+    borderBottomWidth: 1,
+    borderBottomColor: AppColors.hairlineBorder,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  mobileRibbonChip: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    backgroundColor: AppColors.surfaceCard,
+    borderWidth: 1,
+    borderColor: AppColors.hairlineBorder,
+    borderRadius: 8,
+    paddingHorizontal: 6,
     paddingVertical: 5,
   },
-  mobileMiniKpiLabel: {
+  mobileRibbonLabel: {
     fontSize: 10,
-    fontWeight: '600',
+    fontWeight: '500',
     color: AppColors.secondaryText,
   },
-  mobileMiniKpiVal: {
-    fontSize: 11.5,
-    fontWeight: '800',
-    color: AppColors.signalLime,
+  mobileRibbonVal: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: AppColors.primaryText,
     fontVariant: ['tabular-nums'],
   },
   mobileIconChip: {
@@ -803,7 +873,7 @@ const styles = StyleSheet.create({
     borderColor: AppColors.hairlineBorder,
     borderRadius: 8,
     paddingHorizontal: 8,
-    paddingVertical: 5,
+    paddingVertical: 6,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -834,32 +904,31 @@ const styles = StyleSheet.create({
   },
   bottomBar: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
-    paddingTop: 7,
-    paddingBottom: 5,
-    paddingHorizontal: 6,
+    paddingTop: 8,
+    paddingBottom: 6,
+    paddingHorizontal: 8,
     position: 'relative',
   },
   mobileSlidingPill: {
     position: 'absolute',
-    top: 10,
-    left: 6,
-    height: 28,
-    borderRadius: 14,
+    top: 8,
+    left: 0,
+    height: 30,
+    borderRadius: 15,
     backgroundColor: AppColors.pureWhite,
   },
   navItem: {
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 2,
-    paddingVertical: 3,
+    justifyContent: 'flex-start',
     flex: 1,
   },
   iconWrap: {
     position: 'relative',
-    paddingHorizontal: 14,
-    paddingVertical: 4,
-    borderRadius: 14,
+    width: 48,
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 15,
   },
   badge: {
     position: 'absolute',

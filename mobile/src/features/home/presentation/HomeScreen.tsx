@@ -288,6 +288,7 @@ export const HomeScreen: React.FC = () => {
       <View style={styles.matrixGrid}>
         <MatrixSlot
           code="MET-01"
+          icon="thermometer-outline"
           title={isId ? 'Suhu & Cuaca' : 'Temp & Sky'}
           value={weather ? `${weather.temperature.toFixed(1)}°C` : '—'}
           sub={weather ? getWeatherDescription(weather.weatherCode, isId) : 'Open-Meteo'}
@@ -296,6 +297,7 @@ export const HomeScreen: React.FC = () => {
         />
         <MatrixSlot
           code="WND-02"
+          icon="navigate-outline"
           title={isId ? 'Vektor Angin' : 'Wind Vector'}
           value={
             weather
@@ -310,6 +312,7 @@ export const HomeScreen: React.FC = () => {
         />
         <MatrixSlot
           code="SAT-03"
+          icon="flame-outline"
           title={isId ? `Titik (${Math.round(alertRadiusKm)} km)` : `Local (${Math.round(alertRadiusKm)} km)`}
           value={String(telemetry.withinRadiusCount)}
           sub={
@@ -333,6 +336,7 @@ export const HomeScreen: React.FC = () => {
         />
         <MatrixSlot
           code="FRP-04"
+          icon="flash-outline"
           title={isId ? 'Daya Radiasi' : 'Peak FRP'}
           value={`${telemetry.highestFrp.toFixed(1)} MW`}
           sub={
@@ -439,6 +443,11 @@ export const HomeScreen: React.FC = () => {
                     </Text>
                   </View>
                   <StatusBadge label={confLabel} color={confColor} showDot={false} />
+                  <Ionicons
+                    name={expanded ? 'chevron-up' : 'chevron-down'}
+                    size={15}
+                    color={AppColors.secondaryText}
+                  />
                 </View>
 
                 <View style={styles.accordionChipsRow}>
@@ -604,17 +613,21 @@ export const HomeScreen: React.FC = () => {
 
 const MatrixSlot: React.FC<{
   code: string;
+  icon: React.ComponentProps<typeof Ionicons>['name'];
   title: string;
   value: string;
   sub: string;
   badge: string;
   badgeColor: string;
   onPress?: () => void;
-}> = ({ code, title, value, sub, badge, badgeColor, onPress }) => {
+}> = ({ code, icon, title, value, sub, badge, badgeColor, onPress }) => {
   const inner = (
     <>
       <View style={styles.slotTop}>
-        <Text style={styles.slotCode}>{code}</Text>
+        <View style={styles.slotCodeRow}>
+          <Ionicons name={icon} size={13} color={badgeColor} />
+          <Text style={styles.slotCode}>{code}</Text>
+        </View>
         <View
           style={[
             styles.slotMiniPill,
@@ -841,6 +854,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 6,
+  },
+  slotCodeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
   },
   slotCode: {
     fontSize: 10,

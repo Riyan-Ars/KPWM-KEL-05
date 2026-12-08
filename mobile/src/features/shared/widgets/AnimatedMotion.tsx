@@ -10,6 +10,8 @@ import {
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
 export const TactilePressable: React.FC<{
   children: React.ReactNode;
   onPress?: () => void;
@@ -21,7 +23,7 @@ export const TactilePressable: React.FC<{
   children,
   onPress,
   style,
-  scaleTo = 0.965,
+  scaleTo = 0.97,
   accessibilityLabel,
   hitSlop,
 }) => {
@@ -46,17 +48,16 @@ export const TactilePressable: React.FC<{
   };
 
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       accessibilityLabel={accessibilityLabel}
       hitSlop={hitSlop}
+      style={[style, { transform: [{ scale }] }]}
     >
-      <Animated.View style={[style, { transform: [{ scale }] }]}>
-        {children}
-      </Animated.View>
-    </Pressable>
+      {children}
+    </AnimatedPressable>
   );
 };
 
@@ -65,13 +66,13 @@ export const AnimatedExpandSection: React.FC<{
   style?: StyleProp<ViewStyle>;
 }> = ({ children, style }) => {
   const opacity = useRef(new Animated.Value(0)).current;
-  const translateY = useRef(new Animated.Value(-8)).current;
+  const translateY = useRef(new Animated.Value(-6)).current;
 
   useEffect(() => {
     Animated.parallel([
       Animated.timing(opacity, {
         toValue: 1,
-        duration: 220,
+        duration: 210,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: USE_NATIVE_DRIVER,
       }),

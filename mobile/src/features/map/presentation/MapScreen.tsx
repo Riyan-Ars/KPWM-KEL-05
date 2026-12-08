@@ -273,7 +273,7 @@ export const MapScreen: React.FC = () => {
               <View style={[styles.legendDot, { backgroundColor: AppColors.hotspotLow }]} />
               <Text style={styles.legendText}>{isId ? 'Rendah' : 'Low'}</Text>
             </View>
-            <Text style={styles.legendMeta}>
+            <Text style={styles.legendMeta} numberOfLines={1}>
               {formatLocationDisplayName(selectedLocation)} • © OSM • NASA FIRMS
             </Text>
           </View>
@@ -331,46 +331,29 @@ export const MapScreen: React.FC = () => {
                 />
               </View>
 
-              {isDesktopHud ? (
-                <View style={styles.hudGaugesRow}>
-                  <RadialArcGauge
-                    title="FRP"
-                    topRightTag="Max 50"
-                    valueText={selectedHotspot.frp.toFixed(1)}
-                    unitText="MW"
-                    progress={Math.min(1, selectedHotspot.frp / 50)}
-                    accentColor={getHotspotStatusColor(selectedHotspot.confidence)}
-                    size={106}
-                  />
-                  <LiquidCircleGauge
-                    title={strings.brightness}
-                    valueText={`${selectedHotspot.brightness.toFixed(0)}K`}
-                    unitText={DateFormatters.timeAgo(selectedHotspot.acquisitionTime, isId)}
-                    fillRatio={Math.min(0.95, Math.max(0.15, (selectedHotspot.brightness - 290) / 90))}
-                    fillColor={AppColors.amberGold}
-                    size={106}
-                  />
-                </View>
-              ) : (
-                <View style={styles.mobileHudGrid}>
-                  <View style={styles.mobileHudTile}>
-                    <Text style={styles.mobileHudLabel}>{strings.radiativePower}</Text>
-                    <Text style={styles.mobileHudVal}>{selectedHotspot.frp.toFixed(1)} MW</Text>
-                  </View>
-                  <View style={styles.mobileHudTile}>
-                    <Text style={styles.mobileHudLabel}>{strings.brightness}</Text>
-                    <Text style={styles.mobileHudVal}>
-                      {selectedHotspot.brightness.toFixed(1)} K
-                    </Text>
-                  </View>
-                  <View style={styles.mobileHudTile}>
-                    <Text style={styles.mobileHudLabel}>{strings.observationTime}</Text>
-                    <Text style={styles.mobileHudVal}>
-                      {DateFormatters.timeAgo(selectedHotspot.acquisitionTime, isId)}
-                    </Text>
-                  </View>
-                </View>
-              )}
+              <View style={styles.hudGaugesRow}>
+                <RadialArcGauge
+                  title="FRP"
+                  topRightTag="Max 50"
+                  valueText={selectedHotspot.frp.toFixed(1)}
+                  unitText="MW"
+                  progress={Math.min(1, selectedHotspot.frp / 50)}
+                  accentColor={getHotspotStatusColor(selectedHotspot.confidence)}
+                  size={isDesktopHud ? 106 : 92}
+                />
+                <LiquidCircleGauge
+                  title={strings.brightness}
+                  topRightTag={DateFormatters.timeAgo(selectedHotspot.acquisitionTime, isId)}
+                  valueText={`${selectedHotspot.brightness.toFixed(0)}`}
+                  unitText="Kelvin"
+                  fillRatio={Math.min(
+                    0.95,
+                    Math.max(0.15, (selectedHotspot.brightness - 290) / 90),
+                  )}
+                  fillColor={AppColors.amberGold}
+                  size={isDesktopHud ? 106 : 92}
+                />
+              </View>
 
               <View style={styles.hudAmberBanner}>
                 <Ionicons name="warning-outline" size={14} color={AppColors.amberGold} />
@@ -539,6 +522,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 14,
     bottom: 18,
+    maxWidth: 265,
     backgroundColor: 'rgba(20, 22, 26, 0.92)',
     borderRadius: 12,
     borderWidth: 1,

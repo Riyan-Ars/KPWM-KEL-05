@@ -2,13 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
 import Svg, {
   Circle,
-  ClipPath,
-  Defs,
-  G,
   Line,
   Path,
   Polygon,
-  Rect,
 } from 'react-native-svg';
 import { AppColors, withAlpha } from '../../../core/theme/colors';
 
@@ -69,15 +65,16 @@ export const RadialArcGauge: React.FC<RadialArcGaugeProps> = ({
   unitText,
   progress,
   accentColor = AppColors.signalLime,
-  size = 118,
+  size = 116,
 }) => {
-  const animated = useAnimatedRatio(progress, 720);
+  const animated = useAnimatedRatio(progress, 700);
+  const svgH = size + 6;
   const cx = size / 2;
-  const cy = size / 2 + 4;
-  const r = size / 2 - 13;
+  const cy = size / 2 + 2;
+  const r = size / 2 - 14;
 
-  const startDeg = -125;
-  const sweepDeg = 250;
+  const startDeg = -126;
+  const sweepDeg = 252;
   const endDeg = startDeg + sweepDeg;
   const activeEndDeg = startDeg + sweepDeg * animated;
 
@@ -85,7 +82,7 @@ export const RadialArcGauge: React.FC<RadialArcGaugeProps> = ({
   const activePath =
     animated > 0.01 ? describeArc(cx, cy, r, startDeg, activeEndDeg) : '';
 
-  const needleTip = polarToCartesian(cx, cy, r - 9, activeEndDeg);
+  const needleTip = polarToCartesian(cx, cy, r - 10, activeEndDeg);
   const tickCount = 21;
   const ticks = Array.from({ length: tickCount }, (_, i) => {
     const deg = startDeg + (i / (tickCount - 1)) * sweepDeg;
@@ -96,7 +93,6 @@ export const RadialArcGauge: React.FC<RadialArcGaugeProps> = ({
     return { p1, p2, isMajor, active };
   });
 
-  // Animate numeric text when valueText is purely numeric
   const parsedNum = Number(valueText);
   const targetRatio = Math.max(0.0001, Math.min(1, progress));
   const displayedText =
@@ -120,7 +116,7 @@ export const RadialArcGauge: React.FC<RadialArcGaugeProps> = ({
       </View>
 
       <View style={styles.svgCenter}>
-        <Svg width={size} height={size}>
+        <Svg width={size} height={svgH}>
           {ticks.map((t, idx) => (
             <Line
               key={idx}
@@ -128,7 +124,7 @@ export const RadialArcGauge: React.FC<RadialArcGaugeProps> = ({
               y1={t.p1.y}
               x2={t.p2.x}
               y2={t.p2.y}
-              stroke={t.active ? withAlpha(accentColor, 0.78) : 'rgba(255,255,255,0.16)'}
+              stroke={t.active ? withAlpha(accentColor, 0.8) : 'rgba(255,255,255,0.15)'}
               strokeWidth={t.isMajor ? 1.5 : 1}
               strokeLinecap="round"
             />
@@ -137,7 +133,7 @@ export const RadialArcGauge: React.FC<RadialArcGaugeProps> = ({
           <Path
             d={trackPath}
             stroke="#2B2E36"
-            strokeWidth={7}
+            strokeWidth={6.5}
             strokeLinecap="round"
             fill="none"
           />
@@ -146,7 +142,7 @@ export const RadialArcGauge: React.FC<RadialArcGaugeProps> = ({
             <Path
               d={activePath}
               stroke={accentColor}
-              strokeWidth={7}
+              strokeWidth={6.5}
               strokeLinecap="round"
               fill="none"
             />
@@ -164,16 +160,18 @@ export const RadialArcGauge: React.FC<RadialArcGaugeProps> = ({
           <Circle
             cx={cx}
             cy={cy}
-            r={4.5}
+            r={4}
             fill={AppColors.surfaceElevated}
             stroke={accentColor}
             strokeWidth={2}
           />
         </Svg>
 
-        <View style={[styles.radialReadout, { top: cy + 12 }]}>
+        <View style={[styles.radialReadout, { top: cy + 10 }]}>
           <Text style={styles.gaugeValue}>{displayedText}</Text>
-          <Text style={styles.gaugeUnit}>{unitText}</Text>
+          <Text style={styles.gaugeUnit} numberOfLines={1}>
+            {unitText}
+          </Text>
         </View>
       </View>
     </View>
@@ -190,6 +188,9 @@ export interface LiquidCircleGaugeProps {
   size?: number;
 }
 
+/**
+ * Pure View-clipped circular tank gauge — immune to SVG <ClipPath> ID collisions on Web/PWA.
+ */
 export const LiquidCircleGauge: React.FC<LiquidCircleGaugeProps> = ({
   title,
   topRightTag,
@@ -197,18 +198,14 @@ export const LiquidCircleGauge: React.FC<LiquidCircleGaugeProps> = ({
   unitText,
   fillRatio,
   fillColor = AppColors.amberGold,
-  size = 118,
+  size = 116,
 }) => {
-  const targetClamped = Math.max(0.06, Math.min(0.96, fillRatio));
+  const targetClamped = Math.max(0.12, Math.min(0.94, fillRatio));
   const animated = useAnimatedRatio(targetClamped, 760);
-  const cx = size / 2;
-  const cy = size / 2;
-  const outerR = size / 2 - 8;
-  const innerR = outerR - 5;
-  const innerTop = cy - innerR;
-  const innerDiam = innerR * 2;
-  const liquidTopY = innerTop + innerDiam * (1 - animated);
-  const liquidH = innerDiam * animated + 4;
+
+  const outerDiam = size - 12;
+  const innerDiam = outerDiam - 10;
+  const fillHeight = Math.round(innerDiam * animated);
 
   return (
     <View style={styles.gaugeTile}>
@@ -223,45 +220,54 @@ export const LiquidCircleGauge: React.FC<LiquidCircleGaugeProps> = ({
         ) : null}
       </View>
 
-      <View style={styles.svgCenter}>
-        <Svg width={size} height={size}>
-          <Defs>
-            <ClipPath id="liquidClip">
-              <Circle cx={cx} cy={cy} r={innerR} />
-            </ClipPath>
-          </Defs>
+      <View style={[styles.svgCenter, { height: size + 6 }]}>
+        {/* Outer Metallic Rim */}
+        <View
+          style={[
+            styles.tankOuterRim,
+            {
+              width: outerDiam,
+              height: outerDiam,
+              borderRadius: outerDiam / 2,
+            },
+          ]}
+        >
+          {/* Hardware-clipped Circular Tank Interior */}
+          <View
+            style={[
+              styles.tankInnerCircle,
+              {
+                width: innerDiam,
+                height: innerDiam,
+                borderRadius: innerDiam / 2,
+              },
+            ]}
+          >
+            {/* Subtle Sight-Glass Level Marks */}
+            <View style={[styles.tankTick, { top: '25%' }]} />
+            <View style={[styles.tankTick, styles.tankTickWide, { top: '50%' }]} />
+            <View style={[styles.tankTick, { top: '75%' }]} />
 
-          <Circle
-            cx={cx}
-            cy={cy}
-            r={outerR}
-            stroke="rgba(255,255,255,0.12)"
-            strokeWidth={1.5}
-            fill="#17191E"
-          />
-
-          <G clipPath="url(#liquidClip)">
-            <Rect
-              x={cx - innerR}
-              y={liquidTopY}
-              width={innerDiam}
-              height={liquidH}
-              fill={withAlpha(fillColor, 0.72)}
+            {/* Rising Liquid Fill */}
+            <View
+              style={[
+                styles.tankLiquidBody,
+                {
+                  height: fillHeight,
+                  backgroundColor: withAlpha(fillColor, 0.58),
+                  borderTopColor: fillColor,
+                },
+              ]}
             />
-            <Line
-              x1={cx - innerR}
-              y1={liquidTopY}
-              x2={cx + innerR}
-              y2={liquidTopY}
-              stroke={fillColor}
-              strokeWidth={2}
-            />
-          </G>
-        </Svg>
 
-        <View style={styles.liquidCenterText}>
-          <Text style={styles.liquidVal}>{valueText}</Text>
-          <Text style={styles.liquidUnit}>{unitText}</Text>
+            {/* Centered Tabular Readout */}
+            <View style={styles.liquidCenterText}>
+              <Text style={styles.liquidVal}>{valueText}</Text>
+              <Text style={styles.liquidUnit} numberOfLines={1}>
+                {unitText}
+              </Text>
+            </View>
+          </View>
         </View>
       </View>
     </View>
@@ -310,7 +316,6 @@ export const CompassRoseDial: React.FC<CompassRoseDialProps> = ({
     return { p1, p2, isCardinal };
   });
 
-  // Pointer drawn at 0 deg (top) and rotated smoothly by Animated.View
   const tip = polarToCartesian(cx, cy, r + 1, 0);
   const baseLeft = polarToCartesian(cx, cy, r - 8, -10);
   const baseRight = polarToCartesian(cx, cy, r - 8, 10);
@@ -372,7 +377,9 @@ export const SegmentedProgressBar: React.FC<{
   return (
     <View style={styles.segWrap}>
       <View style={styles.segTopRow}>
-        <Text style={styles.segLabel}>{label}</Text>
+        <Text style={styles.segLabel} numberOfLines={1}>
+          {label}
+        </Text>
         <Text style={styles.segVal}>{rightValue}</Text>
       </View>
       <View style={styles.segTrack}>
@@ -423,6 +430,7 @@ const styles = StyleSheet.create({
   radialReadout: {
     position: 'absolute',
     alignItems: 'center',
+    paddingHorizontal: 4,
   },
   gaugeValue: {
     fontSize: 18,
@@ -432,17 +440,52 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   gaugeUnit: {
-    fontSize: 10,
+    fontSize: 9.5,
     fontWeight: '600',
     color: AppColors.secondaryText,
+    marginTop: 1,
   },
-  liquidCenterText: {
-    position: 'absolute',
+  tankOuterRim: {
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.13)',
+    backgroundColor: '#15171B',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  tankInnerCircle: {
+    backgroundColor: '#121418',
+    overflow: 'hidden',
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tankTick: {
+    position: 'absolute',
+    right: 8,
+    width: 6,
+    height: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    zIndex: 2,
+  },
+  tankTickWide: {
+    width: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.26)',
+  },
+  tankLiquidBody: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderTopWidth: 2,
+  },
+  liquidCenterText: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 3,
+    paddingHorizontal: 4,
+  },
   liquidVal: {
-    fontSize: 19,
+    fontSize: 18,
     fontWeight: '800',
     color: AppColors.pureWhite,
     fontVariant: ['tabular-nums'],
@@ -450,7 +493,7 @@ const styles = StyleSheet.create({
   liquidUnit: {
     fontSize: 10,
     fontWeight: '600',
-    color: 'rgba(255,255,255,0.82)',
+    color: 'rgba(255,255,255,0.84)',
     marginTop: 1,
   },
   compassWrap: {
@@ -487,9 +530,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     marginBottom: 6,
   },
   segLabel: {
+    flex: 1,
     fontSize: 11.5,
     color: AppColors.secondaryText,
     fontWeight: '500',
