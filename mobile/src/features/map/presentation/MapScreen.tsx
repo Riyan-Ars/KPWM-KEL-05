@@ -27,14 +27,27 @@ import {
 } from '../../shared/widgets/AnimatedMotion';
 import { EditorialCard } from '../../shared/widgets/EditorialCard';
 import { StatusBadge } from '../../shared/widgets/StatusBadge';
-import {
-  CompassRoseDial,
-  LiquidCircleGauge,
-  RadialArcGauge,
-  SegmentedProgressBar,
-} from '../../shared/widgets/TelemetryGauges';
+import { CompassRoseDial } from '../../shared/widgets/TelemetryGauges';
 import { getWindDirectionLabel } from '../../weather/data/weatherModel';
 import { LeafletMapView, MapCommand, RegionalAqiPoint } from './LeafletMapView';
+
+const DetailRow: React.FC<{ label: string; value: string }> = ({ label, value }) => (
+  <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+    <Text style={{ flex: 1, fontSize: 12.5, color: AppColors.secondaryText }}>{label}</Text>
+    <Text
+      style={{
+        flexShrink: 1,
+        fontSize: 13,
+        fontWeight: '600',
+        color: AppColors.primaryText,
+        textAlign: 'right',
+        fontVariant: ['tabular-nums'],
+      }}
+    >
+      {value}
+    </Text>
+  </View>
+);
 
 type MapFilter = 'all' | 'highConfidenceOnly' | 'mediumConfidence' | 'within50km';
 
@@ -175,7 +188,7 @@ export const MapScreen: React.FC = () => {
 
           <View style={styles.toggleItem}>
             <Text style={styles.toggleLabel}>
-              {isId ? 'Titik Panas' : 'Hotspots'}
+              {isId ? 'Titik Api' : 'Hotspots'}
             </Text>
             <Switch
               value={showHotspots}
@@ -186,7 +199,7 @@ export const MapScreen: React.FC = () => {
           </View>
 
           <View style={styles.toggleItem}>
-            <Text style={styles.toggleLabel}>AQI</Text>
+            <Text style={styles.toggleLabel}>{isId ? 'Udara (AQI)' : 'Air (AQI)'}</Text>
             <Switch
               value={showAirQuality}
               onValueChange={setShowAirQuality}
@@ -297,14 +310,21 @@ export const MapScreen: React.FC = () => {
               <View style={styles.hudHeader}>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={styles.hudCode} numberOfLines={1}>
-                    {selectedHotspot.id}
+                    {selectedHotspot.distanceKm !== undefined
+                      ? isId
+                        ? `${GeoUtils.formatDistance(selectedHotspot.distanceKm, isId)} dari lokasi Anda`
+                        : `${GeoUtils.formatDistance(selectedHotspot.distanceKm, isId)} from you`
+                      : isId
+                        ? 'Titik api'
+                        : 'Fire hotspot'}
                   </Text>
                   <Text style={styles.hudSub}>
-                    {selectedHotspot.satellite} • {selectedHotspot.instrument}
+                    {isId ? 'Terdeteksi' : 'Detected'}{' '}
+                    {DateFormatters.timeAgo(selectedHotspot.acquisitionTime, isId)}
                   </Text>
                 </View>
                 <StatusBadge
-                  label={getHotspotConfidenceLabel(selectedHotspot.confidence, isId)}
+                  label={`${isId ? 'Yakin' : 'Confidence'}: ${getHotspotConfidenceLabel(selectedHotspot.confidence, isId)}`}
                   color={getHotspotStatusColor(selectedHotspot.confidence)}
                   showDot={false}
                 />
@@ -312,54 +332,38 @@ export const MapScreen: React.FC = () => {
                   onPress={() => setSelectedHotspot(null)}
                   hitSlop={10}
                   style={styles.closeBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={isId ? 'Tutup' : 'Close'}
                 >
-                  <Ionicons name="close" size={16} color={AppColors.secondaryText} />
+                  <Ionicons name="close" size={18} color={AppColors.secondaryText} />
                 </TouchableOpacity>
               </View>
 
-              <View style={styles.hudProgressWrap}>
-                <SegmentedProgressBar
-                  label={GeoUtils.formatCoordinate(
+              <View style={styles.detailList}>
+                <DetailRow
+                  label={isId ? 'Koordinat' : 'Coordinates'}
+                  value={GeoUtils.formatCoordinate(
                     selectedHotspot.latitude,
                     selectedHotspot.longitude,
                   )}
-                  rightValue={
-                    selectedHotspot.distanceKm !== undefined
-                      ? GeoUtils.formatDistance(selectedHotspot.distanceKm, isId)
-                      : '—'
-                  }
-                  ratio={Math.min(1, selectedHotspot.frp / 40)}
-                  color={getHotspotStatusColor(selectedHotspot.confidence)}
                 />
-              </View>
-
-              <View style={styles.hudGaugesRow}>
-                <RadialArcGauge
-                  title="FRP"
-                  topRightTag="Max 50"
-                  valueText={selectedHotspot.frp.toFixed(1)}
-                  unitText="MW"
-                  progress={Math.min(1, selectedHotspot.frp / 50)}
-                  accentColor={getHotspotStatusColor(selectedHotspot.confidence)}
-                  size={isDesktopHud ? 106 : 92}
+                <DetailRow
+                  label={isId ? 'Daya radiasi api (FRP)' : 'Fire radiative power (FRP)'}
+                  value={`${selectedHotspot.frp.toFixed(1)} MW`}
                 />
-                <LiquidCircleGauge
-                  title={strings.brightness}
-                  topRightTag={DateFormatters.timeAgo(selectedHotspot.acquisitionTime, isId)}
-                  valueText={`${selectedHotspot.brightness.toFixed(0)}`}
-                  unitText="Kelvin"
-                  fillRatio={Math.min(
-                    0.95,
-                    Math.max(0.15, (selectedHotspot.brightness - 290) / 90),
-                  )}
-                  fillColor={AppColors.amberGold}
-                  size={isDesktopHud ? 106 : 92}
+                <DetailRow
+                  label={isId ? 'Suhu piksel satelit' : 'Satellite pixel brightness'}
+                  value={`${selectedHotspot.brightness.toFixed(0)} K`}
+                />
+                <DetailRow
+                  label={isId ? 'Satelit' : 'Satellite'}
+                  value={`${selectedHotspot.satellite} • ${selectedHotspot.instrument}`}
                 />
               </View>
 
               <View style={styles.hudAmberBanner}>
-                <Ionicons name="warning-outline" size={14} color={AppColors.amberGold} />
-                <Text style={styles.hudAmberText} numberOfLines={2}>
+                <Ionicons name="information-circle-outline" size={16} color={AppColors.amberGold} />
+                <Text style={styles.hudAmberText}>
                   {strings.satelliteDisclaimer}
                 </Text>
               </View>
@@ -442,9 +446,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: AppColors.hairlineBorder,
     borderRadius: 999,
-    paddingLeft: 12,
-    paddingRight: 7,
-    paddingVertical: 5,
+    paddingLeft: 14,
+    paddingRight: 8,
+    minHeight: 44,
   },
   countPillActive: {
     backgroundColor: AppColors.pureWhite,
@@ -469,7 +473,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(12, 13, 15, 0.12)',
   },
   countBadgeText: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '700',
     color: AppColors.secondaryText,
     fontVariant: ['tabular-nums'],
@@ -487,9 +491,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    minHeight: 44,
   },
   toggleLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '500',
     color: AppColors.secondaryText,
   },
@@ -514,8 +519,8 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   toolBtn: {
-    width: 38,
-    height: 38,
+    width: 44,
+    height: 44,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
@@ -543,15 +548,15 @@ const styles = StyleSheet.create({
     borderRadius: 3.5,
   },
   legendText: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '600',
     color: AppColors.primaryText,
     marginRight: 4,
   },
   legendMeta: {
     marginTop: 4,
-    fontSize: 9.5,
-    color: AppColors.tertiaryText,
+    fontSize: 11.5,
+    color: AppColors.secondaryText,
   },
   hudLeftFloating: {
     position: 'absolute',
@@ -586,27 +591,23 @@ const styles = StyleSheet.create({
   },
   hudSub: {
     marginTop: 1,
-    fontSize: 11,
+    fontSize: 12,
     color: AppColors.secondaryText,
   },
   closeBtn: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: AppColors.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  hudProgressWrap: {
+  detailList: {
     marginTop: 12,
-    paddingTop: 10,
+    paddingTop: 12,
     borderTopWidth: 1,
     borderTopColor: AppColors.hairlineBorder,
-  },
-  hudGaugesRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 12,
+    gap: 8,
   },
   mobileHudGrid: {
     flexDirection: 'row',
@@ -622,13 +623,13 @@ const styles = StyleSheet.create({
     padding: 10,
   },
   mobileHudLabel: {
-    fontSize: 9.5,
+    fontSize: 12,
     fontWeight: '600',
-    color: AppColors.tertiaryText,
+    color: AppColors.secondaryText,
   },
   mobileHudVal: {
     marginTop: 3,
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '700',
     color: AppColors.primaryText,
     fontVariant: ['tabular-nums'],
@@ -646,8 +647,8 @@ const styles = StyleSheet.create({
   },
   hudAmberText: {
     flex: 1,
-    fontSize: 10.5,
+    fontSize: 12,
     color: AppColors.secondaryText,
-    lineHeight: 14.5,
+    lineHeight: 17,
   },
 });
