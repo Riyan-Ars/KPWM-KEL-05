@@ -25,25 +25,15 @@ import {
 import {
   getHotspotConfidenceLabel,
   getHotspotStatusColor,
-  HotspotConfidence,
 } from '../../hotspots/data/hotspotModel';
 import { formatLocationDisplayName } from '../../profile/data/locationPreset';
 import {
   getRecommendationPriorityColor,
   getRecommendationPriorityLabel,
 } from '../../recommendations/domain/recommendationModel';
-import {
-  AnimatedExpandSection,
-  TactilePressable,
-} from '../../shared/widgets/AnimatedMotion';
+import { AnimatedExpandSection, TactilePressable } from '../../shared/widgets/AnimatedMotion';
 import { EditorialCard } from '../../shared/widgets/EditorialCard';
 import { StatusBadge } from '../../shared/widgets/StatusBadge';
-import {
-  CompassRoseDial,
-  LiquidCircleGauge,
-  RadialArcGauge,
-  SegmentedProgressBar,
-} from '../../shared/widgets/TelemetryGauges';
 import {
   getWeatherDescription,
   getWindDirectionLabel,
@@ -52,6 +42,8 @@ import {
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
+
+type RiskLevel = 'high' | 'moderate' | 'low' | 'unknown';
 
 export const HomeScreen: React.FC = () => {
   const {
@@ -76,6 +68,7 @@ export const HomeScreen: React.FC = () => {
   const { width } = useWindowDimensions();
   const isWide = width >= 920;
   const isId = locale === 'id';
+  const radiusKm = Math.round(alertRadiusKm);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -83,30 +76,28 @@ export const HomeScreen: React.FC = () => {
     setRefreshing(false);
   };
 
-  const telemetry = useMemo(() => {
-    const withinRadius = hotspots.filter(
-      (h) => (h.distanceKm ?? 9999) <= alertRadiusKm,
-    );
-    const highestFrp = (withinRadius.length > 0 ? withinRadius : hotspots.slice(0, 5)).reduce(
-      (max, h) => (h.frp > max ? h.frp : max),
-      0,
-    );
-    const hasHighConf = withinRadius.some((h) => h.confidence === 'high');
-    const hasNominalConf = withinRadius.some((h) => h.confidence === 'nominal');
-    const topConfidence: HotspotConfidence | null = hasHighConf
-      ? 'high'
-      : hasNominalConf
-        ? 'nominal'
-        : withinRadius.length > 0
-          ? 'low'
-          : null;
+  // Nilai nyata saja: tidak ada angka cadangan yang tampil seolah-olah data asli.
+  const aqiVal: number | null = airQuality?.usAqi ?? null;
+  const aqiColor = aqiVal !== null ? getAqiCategoryColor(aqiVal) : AppColors.secondaryText;
+  const aqiLabel = aqiVal !== null ? getAqiCategoryLabel(aqiVal, isId) : null;
+  const pm25Val = airQuality?.pm2_5 ?? null;
 
-    const aqiVal = airQuality?.usAqi ?? 48;
-    let riskLevel: 'high' | 'moderate' | 'low' = 'low';
-    if (hasHighConf || withinRadius.length >= 5 || aqiVal > 150) {
-      riskLevel = 'high';
-    } else if (withinRadius.length > 0 || aqiVal > 100) {
-      riskLevel = 'moderate';
+  const isInitialLoading =
+    (airQualityLoading || hotspotsLoading) && !airQuality && hotspots.length === 0;
+  const hasAnyData = airQuality !== null || hotspots.length > 0;
+
+  const telemetry = useMemo(() => {
+    const withinRadius = hotspots.filter((h) => (h.distanceKm ?? 9999) <= alertRadiusKm);
+    const hasHighConf = withinRadius.some((h) => h.confidence === 'high');
+
+    let riskLevel: RiskLevel = 'unknown';
+    if (hasAnyData) {
+      riskLevel = 'low';
+      if (hasHighConf || withinRadius.length >= 5 || (aqiVal ?? 0) > 150) {
+        riskLevel = 'high';
+      } else if (withinRadius.length > 0 || (aqiVal ?? 0) > 100) {
+        riskLevel = 'moderate';
+      }
     }
 
     const riskColor =
@@ -114,283 +105,210 @@ export const HomeScreen: React.FC = () => {
         ? AppColors.emberVermilion
         : riskLevel === 'moderate'
           ? AppColors.amberGold
-          : AppColors.signalLime;
+          : riskLevel === 'low'
+            ? AppColors.signalLime
+            : AppColors.secondaryText;
 
     const riskLabel =
       riskLevel === 'high'
         ? isId
-          ? 'KRITIS'
-          : 'CRITICAL'
+          ? 'Bahaya'
+          : 'Danger'
         : riskLevel === 'moderate'
           ? isId
-            ? 'WASPADA'
-            : 'MODERATE'
-          : isId
-            ? 'AMAN'
-            : 'NORMAL';
-
-    // Clearance index: 100% when 0 nearby hotspots & low AQI
-    const clearancePct = Math.max(
-      12,
-      Math.min(98, Math.round(100 - withinRadius.length * 8 - Math.max(0, aqiVal - 40) * 0.25)),
-    );
+            ? 'Waspada'
+            : 'Be alert'
+          : riskLevel === 'low'
+            ? isId
+              ? 'Aman'
+              : 'Safe'
+            : isId
+              ? 'Data belum tersedia'
+              : 'No data yet';
 
     return {
       withinRadiusCount: withinRadius.length,
       totalNationalCount: hotspots.length,
-      highestFrp,
-      topConfidence,
       nearestKm: hotspots[0]?.distanceKm,
       riskLevel,
       riskColor,
       riskLabel,
-      clearancePct,
     };
-  }, [hotspots, alertRadiusKm, airQuality, isId]);
+  }, [hotspots, alertRadiusKm, aqiVal, hasAnyData, isId]);
 
-  const aqiVal = airQuality?.usAqi ?? 48;
-  const aqiColor = getAqiCategoryColor(aqiVal);
-  const humidityVal = weather?.relativeHumidity ?? 75;
-  const pm25Val = airQuality?.pm2_5 ?? 13.5;
+  const summaryText = (() => {
+    if (telemetry.riskLevel === 'unknown') {
+      return isId
+        ? 'Data belum bisa dimuat. Tarik layar ke bawah untuk mencoba lagi.'
+        : 'Data could not be loaded. Pull down to try again.';
+    }
+    const fire =
+      telemetry.withinRadiusCount > 0
+        ? isId
+          ? `${telemetry.withinRadiusCount} titik api dalam ${radiusKm} km dari lokasi Anda.`
+          : `${telemetry.withinRadiusCount} fire hotspots within ${radiusKm} km of you.`
+        : isId
+          ? `Tidak ada titik api dalam ${radiusKm} km dari lokasi Anda.`
+          : `No fire hotspots within ${radiusKm} km of you.`;
+    const air = aqiLabel
+      ? isId
+        ? ` Kualitas udara: ${aqiLabel}.`
+        : ` Air quality: ${aqiLabel}.`
+      : isId
+        ? ' Data kualitas udara belum tersedia.'
+        : ' Air quality data is not available.';
+    return fire + air;
+  })();
 
-  // 1. Primary Operations Inspector Panel (inspired by Haulix TX-4821-HX panel)
-  const inspectorPanel = (
-    <EditorialCard padding={18}>
-      <View style={styles.inspectorTop}>
-        <View style={styles.inspectorTitleCol}>
-          <View style={styles.sectorTagRow}>
-            <Text style={styles.sectorCode}>
-              {selectedLocation.id.toUpperCase().replace('_', '-')}
-            </Text>
-            <View style={styles.dotSep} />
-            <Text style={styles.coordMono} numberOfLines={1}>
-              {GeoUtils.formatCoordinate(selectedLocation.latitude, selectedLocation.longitude)}
+  const updatedText = `${strings.updatedLabel} ${DateFormatters.timeAgo(lastUpdatedAt, isId)}`;
+  const advisoryColor = getRecommendationPriorityColor(primaryRecommendation.priority);
+
+  // 1. Jawaban utama: status, ringkasan, tindakan.
+  const statusPanel = (
+    <EditorialCard padding={20}>
+      <Text style={styles.locationLabel} numberOfLines={1}>
+        {formatLocationDisplayName(selectedLocation)}
+      </Text>
+
+      {isInitialLoading ? (
+        <View style={styles.heroLoading}>
+          <ActivityIndicator color={AppColors.signalLime} />
+          <Text style={styles.summaryText}>{isId ? 'Memuat data terbaru…' : 'Loading latest data…'}</Text>
+        </View>
+      ) : (
+        <>
+          <View style={styles.statusRow}>
+            <View style={[styles.statusDot, { backgroundColor: telemetry.riskColor }]} />
+            <Text
+              style={[styles.statusWord, { color: telemetry.riskColor }]}
+              accessibilityRole="header"
+            >
+              {telemetry.riskLabel}
             </Text>
           </View>
-          <Text style={styles.locationHeading} numberOfLines={1}>
-            {formatLocationDisplayName(selectedLocation)}
-          </Text>
-        </View>
-        <StatusBadge label={telemetry.riskLabel} color={telemetry.riskColor} />
-      </View>
+          <Text style={styles.summaryText}>{summaryText}</Text>
 
-      <View style={styles.progressSection}>
-        <SegmentedProgressBar
-          label={
-            isId
-              ? `Indeks Keamanan Zona (${Math.round(alertRadiusKm)} km)`
-              : `Zone Safety Clearance (${Math.round(alertRadiusKm)} km)`
-          }
-          rightValue={`${telemetry.clearancePct}%`}
-          ratio={telemetry.clearancePct / 100}
-          color={telemetry.riskColor}
-        />
-      </View>
+          {telemetry.riskLevel !== 'unknown' && (
+            <TouchableOpacity
+              activeOpacity={0.82}
+              onPress={() => setCurrentTab(2)}
+              accessibilityRole="button"
+              accessibilityLabel={`${primaryRecommendation.title}. ${primaryRecommendation.description}`}
+              style={[
+                styles.actionBox,
+                {
+                  backgroundColor: withAlpha(advisoryColor, 0.1),
+                  borderColor: withAlpha(advisoryColor, 0.34),
+                },
+              ]}
+            >
+              <Ionicons name="alert-circle-outline" size={22} color={advisoryColor} />
+              <View style={styles.actionTextCol}>
+                <Text style={styles.actionTitle}>{primaryRecommendation.title}</Text>
+                <Text style={styles.actionDesc}>{primaryRecommendation.description}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={AppColors.secondaryText} />
+            </TouchableOpacity>
+          )}
+        </>
+      )}
 
-      {/* Dual Gauges Row: Radial Speedometer (AQI) + Liquid Tank (Humidity/PM2.5) */}
-      <View style={styles.gaugesRow}>
-        {airQualityLoading && !airQuality ? (
-          <View style={styles.gaugeLoader}>
-            <ActivityIndicator color={AppColors.signalLime} />
-          </View>
-        ) : (
-          <>
-            <RadialArcGauge
-              title={isId ? 'Indeks AQI' : 'Air Quality'}
-              topRightTag="Max 300"
-              valueText={String(aqiVal)}
-              unitText={getAqiCategoryLabel(aqiVal, isId)}
-              progress={Math.min(1, aqiVal / 300)}
-              accentColor={aqiColor}
-              size={112}
-            />
-            <LiquidCircleGauge
-              title={isId ? 'Kelembapan' : 'Humidity'}
-              topRightTag={`PM2.5 ${pm25Val.toFixed(0)}`}
-              valueText={`${humidityVal}%`}
-              unitText={
-                weather
-                  ? `${weather.temperature.toFixed(1)}°C`
-                  : isId
-                    ? 'Atmosfer'
-                    : 'Ambient'
-              }
-              fillRatio={humidityVal / 100}
-              fillColor={AppColors.amberGold}
-              size={112}
-            />
-          </>
-        )}
-      </View>
-
-      {/* Signature Haulix Amber/Lime Callout Box */}
-      <TouchableOpacity
-        activeOpacity={0.82}
-        onPress={() => setCurrentTab(2)}
-        style={[
-          styles.calloutBox,
-          {
-            backgroundColor: withAlpha(
-              getRecommendationPriorityColor(primaryRecommendation.priority),
-              0.09,
-            ),
-            borderColor: withAlpha(
-              getRecommendationPriorityColor(primaryRecommendation.priority),
-              0.26,
-            ),
-          },
-        ]}
-      >
-        <Ionicons
-          name="warning-outline"
-          size={16}
-          color={getRecommendationPriorityColor(primaryRecommendation.priority)}
-          style={{ marginTop: 1 }}
-        />
-        <View style={{ flex: 1 }}>
-          <Text
-            style={[
-              styles.calloutTitle,
-              { color: getRecommendationPriorityColor(primaryRecommendation.priority) },
-            ]}
-            numberOfLines={1}
-          >
-            {primaryRecommendation.title}
-          </Text>
-          <Text style={styles.calloutDesc} numberOfLines={2}>
-            {primaryRecommendation.description}
-          </Text>
-        </View>
-      </TouchableOpacity>
+      <Text style={styles.freshness}>
+        {updatedText} • {isId ? 'Sumber: NASA FIRMS, Open-Meteo' : 'Source: NASA FIRMS, Open-Meteo'}
+      </Text>
     </EditorialCard>
   );
 
-  // 2. 4-Slot Sector Telemetry Matrix (inspired by Haulix Cargo Layout Grid)
-  const sectorMatrixPanel = (
-    <EditorialCard padding={18}>
-      <View style={styles.panelHeaderRow}>
-        <View style={styles.panelTitleGroup}>
-          <Ionicons name="layers-outline" size={16} color={AppColors.secondaryText} />
-          <Text style={styles.panelTitle}>
-            {isId ? 'Matriks Telemetri Sektor' : 'Sector Telemetry Matrix'}
-          </Text>
-        </View>
-        {weather && (
-          <CompassRoseDial
-            degrees={weather.windDirection}
-            directionLabel={getWindDirectionLabel(weather.windDirection, isId)}
-            subLabel={`${weather.windSpeed.toFixed(0)} km/h`}
-            size={54}
-          />
-        )}
-      </View>
-
-      <View style={styles.matrixGrid}>
-        <MatrixSlot
-          code="MET-01"
-          icon="thermometer-outline"
-          title={isId ? 'Suhu & Cuaca' : 'Temp & Sky'}
-          value={weather ? `${weather.temperature.toFixed(1)}°C` : '—'}
-          sub={weather ? getWeatherDescription(weather.weatherCode, isId) : 'Open-Meteo'}
-          badge={isId ? 'Stabil' : 'Normal'}
-          badgeColor={AppColors.signalLime}
-        />
-        <MatrixSlot
-          code="WND-02"
-          icon="navigate-outline"
-          title={isId ? 'Vektor Angin' : 'Wind Vector'}
-          value={
-            weather
-              ? `${weather.windSpeed.toFixed(0)} km/h ${getWindDirectionLabel(weather.windDirection, isId)}`
-              : '—'
-          }
-          sub={weather ? `${weather.windDirection}° Azimuth` : '10m Surface'}
-          badge={weather && weather.windSpeed > 25 ? (isId ? 'Kencang' : 'High') : 'Normal'}
-          badgeColor={
-            weather && weather.windSpeed > 25 ? AppColors.amberGold : AppColors.signalLime
-          }
-        />
-        <MatrixSlot
-          code="SAT-03"
-          icon="flame-outline"
-          title={isId ? `Titik (${Math.round(alertRadiusKm)} km)` : `Local (${Math.round(alertRadiusKm)} km)`}
-          value={String(telemetry.withinRadiusCount)}
-          sub={
-            isId
-              ? `${telemetry.totalNationalCount} terdeteksi nasional`
-              : `${telemetry.totalNationalCount} national detections`
-          }
-          badge={
-            telemetry.withinRadiusCount > 0
-              ? isId
-                ? 'Aktif'
-                : 'Active'
-              : isId
-                ? 'Bersih'
-                : 'Clear'
-          }
-          badgeColor={
-            telemetry.withinRadiusCount > 0 ? AppColors.emberVermilion : AppColors.signalLime
-          }
-          onPress={() => setCurrentTab(1)}
-        />
-        <MatrixSlot
-          code="FRP-04"
-          icon="flash-outline"
-          title={isId ? 'Daya Radiasi' : 'Peak FRP'}
-          value={`${telemetry.highestFrp.toFixed(1)} MW`}
-          sub={
-            telemetry.nearestKm !== undefined
-              ? strings.nearestHotspot(telemetry.nearestKm.toFixed(1))
-              : 'VIIRS / MODIS'
-          }
-          badge={
-            telemetry.topConfidence
-              ? getHotspotConfidenceLabel(telemetry.topConfidence, isId)
-              : 'VIIRS'
-          }
-          badgeColor={
-            telemetry.highestFrp > 15 ? AppColors.emberVermilion : AppColors.amberGold
-          }
-          onPress={() => setCurrentTab(1)}
-        />
-      </View>
+  // 2. Kondisi saat ini: daftar sederhana, tanpa kode teknis.
+  const conditionsPanel = (
+    <EditorialCard padding={4}>
+      <ConditionRow
+        icon="cloud-outline"
+        color={aqiColor}
+        label={isId ? 'Kualitas udara' : 'Air quality'}
+        value={aqiVal !== null ? `${aqiLabel} (AQI ${aqiVal})` : isId ? 'Belum tersedia' : 'Not available'}
+        note={pm25Val !== null ? `PM2.5 ${pm25Val.toFixed(0)} µg/m³` : undefined}
+        onPress={() => setCurrentTab(3)}
+      />
+      <ConditionRow
+        icon="flame-outline"
+        color={telemetry.withinRadiusCount > 0 ? AppColors.emberVermilion : AppColors.signalLime}
+        label={isId ? `Titik api (radius ${radiusKm} km)` : `Fire hotspots (${radiusKm} km radius)`}
+        value={String(telemetry.withinRadiusCount)}
+        note={
+          telemetry.nearestKm !== undefined
+            ? strings.nearestHotspot(telemetry.nearestKm.toFixed(1))
+            : isId
+              ? `${telemetry.totalNationalCount} terdeteksi se-Indonesia`
+              : `${telemetry.totalNationalCount} detected nationwide`
+        }
+        onPress={() => setCurrentTab(1)}
+      />
+      <ConditionRow
+        icon="navigate-outline"
+        color={AppColors.skyCyan}
+        label={isId ? 'Angin' : 'Wind'}
+        value={
+          weather
+            ? `${weather.windSpeed.toFixed(0)} km/${isId ? 'jam' : 'h'} • ${getWindDirectionLabel(weather.windDirection, isId)}`
+            : isId
+              ? 'Belum tersedia'
+              : 'Not available'
+        }
+        note={
+          weather
+            ? isId
+              ? 'Angin membawa asap ke arah tersebut'
+              : 'Smoke drifts in this direction'
+            : undefined
+        }
+      />
+      <ConditionRow
+        icon="thermometer-outline"
+        color={AppColors.amberGold}
+        label={isId ? 'Suhu & kelembapan' : 'Temperature & humidity'}
+        value={
+          weather
+            ? `${weather.temperature.toFixed(1)}°C • ${weather.relativeHumidity}%`
+            : isId
+              ? 'Belum tersedia'
+              : 'Not available'
+        }
+        note={weather ? getWeatherDescription(weather.weatherCode, isId) : undefined}
+        last
+      />
     </EditorialCard>
   );
 
-  // 3. Interactive Expandable Hotspot & Advisory Accordion (inspired by Haulix Packages list)
+  // 3. Titik api terdekat; istilah teknis dipindah ke "Detail teknis".
   const topHotspots = hotspots.slice(0, 5);
-  const expandableFeedPanel = (
+  const hotspotPanel = (
     <EditorialCard padding={18}>
       <View style={styles.panelHeaderRow}>
-        <View>
-          <View style={styles.panelTitleGroup}>
-            <Ionicons name="flame-outline" size={16} color={AppColors.amberGold} />
-            <Text style={styles.panelTitle}>
-              {isId ? 'Anomali Termal Terdekat' : 'Nearest Thermal Anomalies'}
-            </Text>
-          </View>
-          <Text style={styles.panelSubCount}>
+        <View style={styles.flex1}>
+          <Text style={styles.panelTitle} accessibilityRole="header">
+            {isId ? 'Titik api terdekat' : 'Nearest fire hotspots'}
+          </Text>
+          <Text style={styles.panelSub}>
             {isId
-              ? `Menampilkan ${topHotspots.length} dari ${hotspots.length} titik se-Indonesia`
-              : `Showing ${topHotspots.length} of ${hotspots.length} Indonesia hotspots`}
+              ? `${topHotspots.length} dari ${hotspots.length} titik se-Indonesia`
+              : `${topHotspots.length} of ${hotspots.length} hotspots in Indonesia`}
           </Text>
         </View>
-
         <TouchableOpacity
           style={styles.ghostPillBtn}
           onPress={() => setCurrentTab(1)}
           activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel={isId ? 'Buka peta' : 'Open map'}
         >
-          <Text style={styles.ghostPillText}>
-            {isId ? 'Peta Penuh' : 'Full Map'}
-          </Text>
-          <Ionicons name="arrow-forward" size={12} color={AppColors.primaryText} />
+          <Text style={styles.ghostPillText}>{isId ? 'Peta' : 'Map'}</Text>
+          <Ionicons name="arrow-forward" size={14} color={AppColors.primaryText} />
         </TouchableOpacity>
       </View>
 
       {hotspotsLoading && hotspots.length === 0 ? (
-        <View style={styles.gaugeLoader}>
+        <View style={styles.listLoader}>
           <ActivityIndicator color={AppColors.amberGold} />
         </View>
       ) : topHotspots.length === 0 ? (
@@ -400,20 +318,11 @@ export const HomeScreen: React.FC = () => {
       ) : (
         <View style={styles.accordionList}>
           {topHotspots.map((hs, idx) => {
-            const expanded = expandedHotspotId === hs.id || (expandedHotspotId === null && idx === 0);
+            const expanded =
+              expandedHotspotId === hs.id || (expandedHotspotId === null && idx === 0);
             const confColor = getHotspotStatusColor(hs.confidence);
-            const confLabel =
-              hs.confidence === 'high'
-                ? isId
-                  ? 'Tinggi'
-                  : 'Critical'
-                : hs.confidence === 'nominal'
-                  ? isId
-                    ? 'Sedang'
-                    : 'High'
-                  : isId
-                    ? 'Rendah'
-                    : 'Normal';
+            const distance =
+              hs.distanceKm !== undefined ? GeoUtils.formatDistance(hs.distanceKm, isId) : '—';
 
             return (
               <TactilePressable
@@ -425,82 +334,70 @@ export const HomeScreen: React.FC = () => {
                   }
                   setExpandedHotspotId(expanded ? '__none__' : hs.id);
                 }}
-                style={[
-                  styles.accordionCard,
-                  expanded && styles.accordionCardExpanded,
-                ]}
+                style={[styles.accordionCard, expanded && styles.accordionCardExpanded]}
               >
                 <View style={styles.accordionTopRow}>
-                  <View style={styles.accordionIconBox}>
-                    <Ionicons name="radio-outline" size={17} color={confColor} />
-                  </View>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={styles.accordionCode} numberOfLines={1}>
-                      {hs.id}
+                  <Ionicons name="flame" size={20} color={confColor} />
+                  <View style={styles.flex1}>
+                    <Text style={styles.accordionTitle} numberOfLines={1}>
+                      {isId ? `${distance} dari lokasi Anda` : `${distance} from you`}
                     </Text>
                     <Text style={styles.accordionSub} numberOfLines={1}>
-                      {hs.satellite} • {hs.instrument}
+                      {isId ? 'Terdeteksi' : 'Detected'}{' '}
+                      {DateFormatters.timeAgo(hs.acquisitionTime, isId)}
                     </Text>
                   </View>
-                  <StatusBadge label={confLabel} color={confColor} showDot={false} />
+                  <StatusBadge
+                    label={`${isId ? 'Yakin' : 'Confidence'}: ${getHotspotConfidenceLabel(hs.confidence, isId)}`}
+                    color={confColor}
+                    showDot={false}
+                  />
                   <Ionicons
                     name={expanded ? 'chevron-up' : 'chevron-down'}
-                    size={15}
+                    size={16}
                     color={AppColors.secondaryText}
                   />
                 </View>
 
-                <View style={styles.accordionChipsRow}>
-                  <View style={styles.metaChip}>
-                    <Text style={styles.metaChipText}>
-                      {hs.distanceKm !== undefined
-                        ? GeoUtils.formatDistance(hs.distanceKm, isId)
-                        : '—'}
-                    </Text>
-                  </View>
-                  <View style={styles.metaChip}>
-                    <Text style={styles.metaChipText}>{hs.brightness.toFixed(1)} K</Text>
-                  </View>
-                  <View style={styles.metaChip}>
-                    <Text style={styles.metaChipText}>FRP {hs.frp.toFixed(1)} MW</Text>
-                  </View>
-                </View>
-
                 {expanded && (
                   <AnimatedExpandSection style={styles.expandedBody}>
+                    <Text style={styles.techHeading}>{isId ? 'Detail teknis' : 'Technical details'}</Text>
                     <View style={styles.expandedGrid}>
-                      <View style={styles.expandedCol}>
-                        <Text style={styles.expandedLabel}>{strings.coordinates}</Text>
-                        <Text style={styles.expandedVal}>
-                          {GeoUtils.formatCoordinate(hs.latitude, hs.longitude)}
-                        </Text>
-                      </View>
-                      <View style={styles.expandedCol}>
-                        <Text style={styles.expandedLabel}>{strings.observationTime}</Text>
-                        <Text style={styles.expandedVal}>
-                          {DateFormatters.timeAgo(hs.acquisitionTime, isId)}
-                        </Text>
-                      </View>
+                      <DetailCell
+                        label={strings.coordinates}
+                        value={GeoUtils.formatCoordinate(hs.latitude, hs.longitude)}
+                      />
+                      <DetailCell
+                        label={isId ? 'Daya radiasi api (FRP)' : 'Fire radiative power (FRP)'}
+                        value={`${hs.frp.toFixed(1)} MW`}
+                      />
+                    </View>
+                    <View style={styles.expandedGrid}>
+                      <DetailCell
+                        label={isId ? 'Satelit' : 'Satellite'}
+                        value={`${hs.satellite} • ${hs.instrument}`}
+                      />
+                      <DetailCell
+                        label={isId ? 'Suhu piksel' : 'Pixel brightness'}
+                        value={`${hs.brightness.toFixed(1)} K`}
+                      />
                     </View>
 
-                    <View style={styles.expandedAmberNote}>
-                      <Ionicons name="alert-circle-outline" size={14} color={AppColors.amberGold} />
-                      <Text style={styles.expandedAmberText}>
-                        {strings.satelliteDisclaimer}
+                    <View style={styles.expandedNote}>
+                      <Ionicons name="information-circle-outline" size={16} color={AppColors.amberGold} />
+                      <Text style={styles.expandedNoteText}>{strings.satelliteDisclaimer}</Text>
+                    </View>
+
+                    <TouchableOpacity
+                      style={styles.expandedActionBtn}
+                      onPress={() => setCurrentTab(1)}
+                      accessibilityRole="button"
+                    >
+                      <Ionicons name="navigate-outline" size={16} color={AppColors.primaryText} />
+                      <Text style={styles.expandedActionText}>
+                        {isId ? 'Lihat di peta' : 'View on map'}
                       </Text>
-                    </View>
-
-                    <View style={styles.expandedActions}>
-                      <TouchableOpacity
-                        style={styles.expandedActionBtn}
-                        onPress={() => setCurrentTab(1)}
-                      >
-                        <Ionicons name="navigate-outline" size={13} color={AppColors.primaryText} />
-                        <Text style={styles.expandedActionText}>
-                          {isId ? 'Inspeksi di Radar Peta' : 'Inspect on Radar Map'}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
+                    </TouchableOpacity>
                   </AnimatedExpandSection>
                 )}
               </TactilePressable>
@@ -511,39 +408,39 @@ export const HomeScreen: React.FC = () => {
     </EditorialCard>
   );
 
-  // 4. Compact Field Protocol Checklist
-  const protocolPanel = (
-    <EditorialCard padding={18}>
-      <View style={styles.panelTitleGroup}>
-        <Ionicons name="shield-checkmark-outline" size={16} color={AppColors.signalLime} />
-        <Text style={styles.panelTitle}>
-          {isId ? 'Protokol Keselamatan Lapangan' : 'Field Safety Protocols'}
+  // 4. Saran lain (saran utama sudah tampil di kartu status).
+  const otherAdvice = recommendations.filter((r) => r.id !== primaryRecommendation.id);
+  const advicePanel =
+    otherAdvice.length === 0 ? null : (
+      <EditorialCard padding={18}>
+        <Text style={[styles.panelTitle, styles.adviceHeading]} accessibilityRole="header">
+          {isId ? 'Saran keselamatan' : 'Safety advice'}
         </Text>
-      </View>
-      <View style={{ height: 12 }} />
-      <View style={styles.protocolList}>
-        {recommendations.map((rec) => {
-          const c = getRecommendationPriorityColor(rec.priority);
-          return (
-            <View key={rec.id} style={styles.protocolItem}>
-              <View style={[styles.protocolDot, { backgroundColor: c }]} />
-              <View style={{ flex: 1 }}>
-                <View style={styles.protocolHeader}>
-                  <Text style={styles.protocolTitle}>{rec.title}</Text>
-                  <StatusBadge
-                    label={getRecommendationPriorityLabel(rec.priority, isId)}
-                    color={c}
-                    showDot={false}
-                  />
+        <View style={styles.adviceList}>
+          {otherAdvice.map((rec) => {
+            const c = getRecommendationPriorityColor(rec.priority);
+            return (
+              <View key={rec.id} style={styles.adviceItem}>
+                <View style={[styles.adviceDot, { backgroundColor: c }]} />
+                <View style={styles.flex1}>
+                  <View style={styles.adviceHeader}>
+                    <Text style={styles.adviceTitle}>{rec.title}</Text>
+                    {rec.priority === 'high' && (
+                      <StatusBadge
+                        label={getRecommendationPriorityLabel(rec.priority, isId)}
+                        color={c}
+                        showDot={false}
+                      />
+                    )}
+                  </View>
+                  <Text style={styles.adviceDesc}>{rec.description}</Text>
                 </View>
-                <Text style={styles.protocolDesc}>{rec.description}</Text>
               </View>
-            </View>
-          );
-        })}
-      </View>
-    </EditorialCard>
-  );
+            );
+          })}
+        </View>
+      </EditorialCard>
+    );
 
   return (
     <View style={styles.root}>
@@ -560,49 +457,34 @@ export const HomeScreen: React.FC = () => {
         }
       >
         <View style={styles.containerMax}>
-          {/* Top Operations Dashboard Title Row */}
-          <View style={styles.dashboardHeader}>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={AppTypography.pageTitle}>
-                {isId ? 'Dasbor Operasi' : 'Operations Dashboard'}
-              </Text>
-              <Text style={styles.dashboardSub} numberOfLines={1}>
-                {isId ? 'Ikhtisar telemetri real-time' : 'Real-time telemetry overview'} •{' '}
-                {strings.updatedLabel} {DateFormatters.timeAgo(lastUpdatedAt, isId)}
-              </Text>
-            </View>
-
-            <TactilePressable
-              style={styles.whiteCtaBtn}
-              onPress={() => setCurrentTab(1)}
-            >
-              <Ionicons name="compass" size={15} color={AppColors.inkDark} />
-              <Text style={styles.whiteCtaText}>
-                {isId ? 'Buka Radar' : 'Live Radar'}
-              </Text>
-            </TactilePressable>
+          <View style={styles.header}>
+            <Text style={AppTypography.pageTitle} accessibilityRole="header">
+              {isId ? 'Kondisi di sekitar Anda' : 'Conditions near you'}
+            </Text>
           </View>
 
           {isWide ? (
             <View style={styles.desktopGrid}>
               <View style={styles.desktopLeftCol}>
-                {inspectorPanel}
+                {statusPanel}
                 <View style={styles.gap16} />
-                {sectorMatrixPanel}
-                <View style={styles.gap16} />
-                {protocolPanel}
+                {conditionsPanel}
               </View>
-              <View style={styles.desktopRightCol}>{expandableFeedPanel}</View>
+              <View style={styles.desktopRightCol}>
+                {hotspotPanel}
+                {advicePanel && <View style={styles.gap16} />}
+                {advicePanel}
+              </View>
             </View>
           ) : (
             <View>
-              {inspectorPanel}
+              {statusPanel}
               <View style={styles.gap14} />
-              {sectorMatrixPanel}
+              {conditionsPanel}
               <View style={styles.gap14} />
-              {expandableFeedPanel}
-              <View style={styles.gap14} />
-              {protocolPanel}
+              {hotspotPanel}
+              {advicePanel && <View style={styles.gap14} />}
+              {advicePanel}
             </View>
           )}
         </View>
@@ -611,53 +493,51 @@ export const HomeScreen: React.FC = () => {
   );
 };
 
-const MatrixSlot: React.FC<{
-  code: string;
+const ConditionRow: React.FC<{
   icon: React.ComponentProps<typeof Ionicons>['name'];
-  title: string;
+  color: string;
+  label: string;
   value: string;
-  sub: string;
-  badge: string;
-  badgeColor: string;
+  note?: string;
+  last?: boolean;
   onPress?: () => void;
-}> = ({ code, icon, title, value, sub, badge, badgeColor, onPress }) => {
+}> = ({ icon, color, label, value, note, last, onPress }) => {
   const inner = (
     <>
-      <View style={styles.slotTop}>
-        <View style={styles.slotCodeRow}>
-          <Ionicons name={icon} size={13} color={badgeColor} />
-          <Text style={styles.slotCode}>{code}</Text>
-        </View>
-        <View
-          style={[
-            styles.slotMiniPill,
-            { backgroundColor: withAlpha(badgeColor, 0.14) },
-          ]}
-        >
-          <Text style={[styles.slotMiniPillText, { color: badgeColor }]}>{badge}</Text>
-        </View>
+      <Ionicons name={icon} size={22} color={color} />
+      <View style={styles.flex1}>
+        <Text style={styles.rowLabel}>{label}</Text>
+        <Text style={styles.rowValue}>{value}</Text>
+        {note ? <Text style={styles.rowNote}>{note}</Text> : null}
       </View>
-      <Text style={styles.slotTitle} numberOfLines={1}>
-        {title}
-      </Text>
-      <Text style={styles.slotValue} numberOfLines={1}>
-        {value}
-      </Text>
-      <Text style={styles.slotSub} numberOfLines={1}>
-        {sub}
-      </Text>
+      {onPress ? (
+        <Ionicons name="chevron-forward" size={16} color={AppColors.secondaryText} />
+      ) : null}
     </>
   );
-
+  const rowStyle = [styles.conditionRow, !last && styles.conditionRowDivider];
   if (onPress) {
     return (
-      <TouchableOpacity style={styles.matrixSlot} onPress={onPress} activeOpacity={0.82}>
+      <TouchableOpacity
+        style={rowStyle}
+        onPress={onPress}
+        activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${value}`}
+      >
         {inner}
       </TouchableOpacity>
     );
   }
-  return <View style={styles.matrixSlot}>{inner}</View>;
+  return <View style={rowStyle}>{inner}</View>;
 };
+
+const DetailCell: React.FC<{ label: string; value: string }> = ({ label, value }) => (
+  <View style={styles.expandedCol}>
+    <Text style={styles.expandedLabel}>{label}</Text>
+    <Text style={styles.expandedVal}>{value}</Text>
+  </View>
+);
 
 const styles = StyleSheet.create({
   root: {
@@ -676,32 +556,12 @@ const styles = StyleSheet.create({
     maxWidth: 1180,
     alignSelf: 'center',
   },
-  dashboardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 12,
+  flex1: {
+    flex: 1,
+    minWidth: 0,
+  },
+  header: {
     marginBottom: 16,
-  },
-  dashboardSub: {
-    marginTop: 3,
-    fontSize: 12,
-    color: AppColors.secondaryText,
-    fontVariant: ['tabular-nums'],
-  },
-  whiteCtaBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: AppColors.pureWhite,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 999,
-  },
-  whiteCtaText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: AppColors.inkDark,
   },
   desktopGrid: {
     flexDirection: 'row',
@@ -709,10 +569,10 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   desktopLeftCol: {
-    flex: 1.12,
+    flex: 1.1,
   },
   desktopRightCol: {
-    flex: 0.95,
+    flex: 1,
   },
   gap14: {
     height: 14,
@@ -720,82 +580,103 @@ const styles = StyleSheet.create({
   gap16: {
     height: 16,
   },
-  inspectorTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: 10,
+
+  // Status utama
+  locationLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: AppColors.secondaryText,
   },
-  inspectorTitleCol: {
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 10,
+  },
+  statusDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+  },
+  statusWord: {
+    fontSize: 32,
+    fontWeight: '800',
+    letterSpacing: -0.6,
+  },
+  heroLoading: {
+    marginTop: 18,
+    marginBottom: 6,
+    gap: 12,
+  },
+  summaryText: {
+    marginTop: 8,
+    fontSize: 15,
+    lineHeight: 22,
+    color: AppColors.primaryText,
+  },
+  actionBox: {
+    marginTop: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  actionTextCol: {
     flex: 1,
     minWidth: 0,
   },
-  sectorTagRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  sectorCode: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-    color: AppColors.secondaryText,
-  },
-  dotSep: {
-    width: 3,
-    height: 3,
-    borderRadius: 1.5,
-    backgroundColor: AppColors.tertiaryText,
-  },
-  coordMono: {
-    fontSize: 11,
-    color: AppColors.tertiaryText,
-    fontVariant: ['tabular-nums'],
-    flexShrink: 1,
-  },
-  locationHeading: {
-    marginTop: 4,
-    fontSize: 18,
+  actionTitle: {
+    fontSize: 15,
     fontWeight: '700',
     color: AppColors.primaryText,
-    letterSpacing: -0.3,
   },
-  progressSection: {
-    marginTop: 14,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: AppColors.hairlineBorder,
-  },
-  gaugesRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 14,
-  },
-  gaugeLoader: {
-    height: 120,
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  calloutBox: {
-    marginTop: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 12,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  calloutTitle: {
-    fontSize: 12.5,
-    fontWeight: '700',
-  },
-  calloutDesc: {
-    marginTop: 2,
-    fontSize: 11.5,
+  actionDesc: {
+    marginTop: 3,
+    fontSize: 13,
+    lineHeight: 19,
     color: AppColors.secondaryText,
-    lineHeight: 16,
   },
+  freshness: {
+    marginTop: 16,
+    fontSize: 12,
+    lineHeight: 17,
+    color: AppColors.secondaryText,
+  },
+
+  // Kondisi saat ini
+  conditionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    minHeight: 64,
+  },
+  conditionRowDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: AppColors.hairlineBorder,
+  },
+  rowLabel: {
+    fontSize: 12.5,
+    color: AppColors.secondaryText,
+  },
+  rowValue: {
+    marginTop: 2,
+    fontSize: 16,
+    fontWeight: '700',
+    color: AppColors.primaryText,
+  },
+  rowNote: {
+    marginTop: 2,
+    fontSize: 12,
+    lineHeight: 17,
+    color: AppColors.secondaryText,
+  },
+
+  // Panel umum
   panelHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -803,101 +684,43 @@ const styles = StyleSheet.create({
     gap: 10,
     marginBottom: 14,
   },
-  panelTitleGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
   panelTitle: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
     color: AppColors.primaryText,
   },
-  panelSubCount: {
+  panelSub: {
     marginTop: 3,
-    fontSize: 11.5,
+    fontSize: 12,
     color: AppColors.secondaryText,
-    fontVariant: ['tabular-nums'],
   },
   ghostPillBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
+    minHeight: 44,
     backgroundColor: AppColors.surfaceElevated,
     borderWidth: 1,
     borderColor: AppColors.hairlineBorderStrong,
     borderRadius: 999,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
+    paddingHorizontal: 14,
   },
   ghostPillText: {
-    fontSize: 11.5,
+    fontSize: 13,
     fontWeight: '600',
     color: AppColors.primaryText,
   },
-  matrixGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    rowGap: 10,
-  },
-  matrixSlot: {
-    width: '48.6%',
-    backgroundColor: AppColors.surfaceElevated,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
-    padding: 12,
-  },
-  slotTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  listLoader: {
+    height: 80,
     alignItems: 'center',
-    gap: 6,
-  },
-  slotCodeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  slotCode: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.7,
-    color: AppColors.tertiaryText,
-    fontVariant: ['tabular-nums'],
-  },
-  slotMiniPill: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 999,
-  },
-  slotMiniPillText: {
-    fontSize: 9.5,
-    fontWeight: '700',
-  },
-  slotTitle: {
-    marginTop: 6,
-    fontSize: 11.5,
-    color: AppColors.secondaryText,
-  },
-  slotValue: {
-    marginTop: 3,
-    fontSize: 17,
-    fontWeight: '700',
-    color: AppColors.primaryText,
-    fontVariant: ['tabular-nums'],
-  },
-  slotSub: {
-    marginTop: 3,
-    fontSize: 10.5,
-    color: AppColors.tertiaryText,
-    fontVariant: ['tabular-nums'],
+    justifyContent: 'center',
   },
   emptyFeedBox: {
     paddingVertical: 24,
     alignItems: 'center',
   },
+
+  // Titik api
   accordionList: {
     gap: 10,
   },
@@ -906,63 +729,38 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     borderColor: AppColors.hairlineBorder,
-    padding: 13,
+    padding: 14,
   },
   accordionCardExpanded: {
     borderColor: AppColors.hairlineBorderStrong,
-    backgroundColor: '#22252C',
   },
   accordionTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    minHeight: 44,
   },
-  accordionIconBox: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: AppColors.surfaceCard,
-    borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  accordionCode: {
-    fontSize: 13,
+  accordionTitle: {
+    fontSize: 14,
     fontWeight: '700',
     color: AppColors.primaryText,
-    fontVariant: ['tabular-nums'],
   },
   accordionSub: {
-    marginTop: 1,
-    fontSize: 11,
+    marginTop: 2,
+    fontSize: 12,
     color: AppColors.secondaryText,
-  },
-  accordionChipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 10,
-  },
-  metaChip: {
-    backgroundColor: AppColors.surfaceCard,
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 3.5,
-    borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
-  },
-  metaChipText: {
-    fontSize: 10.5,
-    fontWeight: '600',
-    color: AppColors.secondaryText,
-    fontVariant: ['tabular-nums'],
   },
   expandedBody: {
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
     borderTopColor: AppColors.hairlineBorder,
+    gap: 12,
+  },
+  techHeading: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: AppColors.secondaryText,
   },
   expandedGrid: {
     flexDirection: 'row',
@@ -970,21 +768,20 @@ const styles = StyleSheet.create({
   },
   expandedCol: {
     flex: 1,
+    minWidth: 0,
   },
   expandedLabel: {
-    fontSize: 10,
-    color: AppColors.tertiaryText,
-    fontWeight: '600',
+    fontSize: 12,
+    color: AppColors.secondaryText,
   },
   expandedVal: {
     marginTop: 2,
-    fontSize: 12,
+    fontSize: 13,
     color: AppColors.primaryText,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
-  expandedAmberNote: {
-    marginTop: 10,
+  expandedNote: {
     backgroundColor: withAlpha(AppColors.amberGold, 0.09),
     borderWidth: 1,
     borderColor: withAlpha(AppColors.amberGold, 0.24),
@@ -994,68 +791,68 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 8,
   },
-  expandedAmberText: {
+  expandedNoteText: {
     flex: 1,
-    fontSize: 11,
+    fontSize: 12,
+    lineHeight: 17,
     color: AppColors.secondaryText,
-    lineHeight: 15,
-  },
-  expandedActions: {
-    marginTop: 10,
-    flexDirection: 'row',
   },
   expandedActionBtn: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 8,
+    minHeight: 44,
     backgroundColor: AppColors.surfaceCard,
     borderWidth: 1,
     borderColor: AppColors.hairlineBorderStrong,
     borderRadius: 10,
-    paddingVertical: 8,
   },
   expandedActionText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
     color: AppColors.primaryText,
   },
-  protocolList: {
-    gap: 12,
+
+  // Saran
+  adviceHeading: {
+    marginBottom: 12,
   },
-  protocolItem: {
+  adviceList: {
+    gap: 10,
+  },
+  adviceItem: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 10,
+    gap: 12,
     backgroundColor: AppColors.surfaceElevated,
     borderRadius: 12,
-    padding: 12,
+    padding: 14,
     borderWidth: 1,
     borderColor: AppColors.hairlineBorder,
   },
-  protocolDot: {
+  adviceDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    marginTop: 5,
+    marginTop: 7,
   },
-  protocolHeader: {
+  adviceHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     gap: 8,
   },
-  protocolTitle: {
+  adviceTitle: {
     flex: 1,
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
     color: AppColors.primaryText,
   },
-  protocolDesc: {
+  adviceDesc: {
     marginTop: 4,
-    fontSize: 11.5,
+    fontSize: 13,
+    lineHeight: 19,
     color: AppColors.secondaryText,
-    lineHeight: 16,
   },
 });

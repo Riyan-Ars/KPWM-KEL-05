@@ -11,7 +11,7 @@ export const AppColors = {
   // Text Hierarchy (Pure Neutral Silver/Gray)
   primaryText: '#F3F4F6',
   secondaryText: '#9CA3AF',
-  tertiaryText: '#6B7280',
+  tertiaryText: '#8A92A0', // ≥4.5:1 di atas surfaceCard/surfaceElevated
   pureWhite: '#FFFFFF',
   inkDark: '#0C0D0F',
 
