@@ -581,7 +581,7 @@ export const AppNavScaffold: React.FC = () => {
 
     return (
       <SafeAreaView style={styles.desktopRoot} edges={['top', 'bottom', 'left', 'right']}>
-        {/* Slim Haulix Icon Rail with Vortex Suction & Liquid Eject Pill */}
+        {/* Slim Icon Rail with Vortex Suction & Liquid Eject Pill */}
         <View style={styles.slimRail}>
           <TactileIconButton
             style={styles.railLogoWrap}
@@ -727,14 +727,14 @@ export const AppNavScaffold: React.FC = () => {
                 icon="pulse"
                 iconColor={AppColors.signalLime}
                 label="US AQI"
-                value={airQuality ? String(airQuality.usAqi) : '—'}
+                value={airQuality ? String(airQuality.usAqi) : 'â€”'}
               />
               {isWideDesktop && weather && (
                 <KpiChip
                   icon="thermometer-outline"
                   iconColor={AppColors.amberGold}
                   label={strings.isId ? 'Suhu' : 'Temp'}
-                  value={`${weather.temperature.toFixed(1)}°C`}
+                  value={`${weather.temperature.toFixed(1)}Â°C`}
                 />
               )}
             </View>
@@ -871,7 +871,7 @@ export const AppNavScaffold: React.FC = () => {
         </View>
       </View>
 
-      {/* Mobile Haulix Live KPI Ribbon */}
+      {/* Mobile Live KPI Ribbon */}
       <View style={styles.mobileKpiRibbon}>
         <TouchableOpacity
           style={styles.mobileRibbonChip}
@@ -931,14 +931,14 @@ export const AppNavScaffold: React.FC = () => {
           />
           <Text style={styles.mobileRibbonLabel}>AQI</Text>
           <Text style={styles.mobileRibbonVal}>
-            {airQuality ? airQuality.usAqi : '—'}
+            {airQuality ? airQuality.usAqi : 'â€”'}
           </Text>
         </TouchableOpacity>
 
         {weather && (
           <View style={styles.mobileRibbonChip}>
             <Ionicons name="thermometer-outline" size={14} color={AppColors.amberGold} />
-            <Text style={styles.mobileRibbonVal}>{weather.temperature.toFixed(1)}°</Text>
+            <Text style={styles.mobileRibbonVal}>{weather.temperature.toFixed(1)}Â°</Text>
           </View>
         )}
       </View>

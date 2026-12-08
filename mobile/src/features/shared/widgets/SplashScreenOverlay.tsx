@@ -456,8 +456,8 @@ export const SplashScreenOverlay: React.FC = () => {
   const bootStatusLabel =
     bootPct < 96
       ? isId
-        ? 'Menyiapkan data terbaru…'
-        : 'Preparing latest data…'
+        ? 'Menyiapkan data terbaruâ€¦'
+        : 'Preparing latest dataâ€¦'
       : isId
         ? 'Siap'
         : 'Ready';
@@ -722,7 +722,7 @@ export const SplashScreenOverlay: React.FC = () => {
           ))}
         </View>
 
-        {/* Haulix Satellite Intelligence Pill Tag */}
+        {/* Satellite Intelligence Pill Tag */}
         <Animated.View
           style={[
             styles.taglinePill,
@@ -749,7 +749,7 @@ export const SplashScreenOverlay: React.FC = () => {
           </Text>
         </Animated.View>
 
-        {/* Segmented Haulix Telemetry Boot Matrix + Live Percentage */}
+        {/* Segmented Telemetry Boot Matrix + Live Percentage */}
         <Animated.View
           style={[
             styles.telemetryHudCard,
@@ -788,8 +788,8 @@ export const SplashScreenOverlay: React.FC = () => {
           </View>
 
           <View style={styles.hudMetaRow}>
-            <Text style={styles.subCoords}>NASA FIRMS • ECMWF CAMS</Text>
-            <Text style={styles.subCoords}>94.5°E – 141.2°E • IDN</Text>
+            <Text style={styles.subCoords}>NASA FIRMS â€¢ ECMWF CAMS</Text>
+            <Text style={styles.subCoords}>94.5Â°E â€“ 141.2Â°E â€¢ IDN</Text>
           </View>
         </Animated.View>
       </Animated.View>

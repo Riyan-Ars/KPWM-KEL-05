@@ -1,5 +1,5 @@
 export const AppColors = {
-  // Haulix / Phenomenon Neutral Charcoal Matte Palette
+  // Neutral Charcoal Matte Palette
   bgCanvas: '#0C0D0F',
   bgPrimary: '#111215',
   surfaceCard: '#17191D',
@@ -11,7 +11,7 @@ export const AppColors = {
   // Text Hierarchy (Pure Neutral Silver/Gray)
   primaryText: '#F3F4F6',
   secondaryText: '#9CA3AF',
-  tertiaryText: '#8A92A0', // ≥4.5:1 di atas surfaceCard/surfaceElevated
+  tertiaryText: '#8A92A0', // â‰¥4.5:1 di atas surfaceCard/surfaceElevated
   pureWhite: '#FFFFFF',
   inkDark: '#0C0D0F',
 

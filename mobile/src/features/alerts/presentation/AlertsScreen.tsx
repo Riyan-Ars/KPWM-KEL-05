@@ -68,7 +68,7 @@ export const AlertsScreen: React.FC = () => {
 
   return (
     <View style={styles.root}>
-      {/* Haulix Filter & Action Header */}
+      {/* Filter & Action Header */}
       <View style={styles.headerWrap}>
         <View style={styles.containerMax}>
           <View style={styles.titleRow}>

@@ -64,7 +64,13 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
             <Text style={AppTypography.titleMedium}>
               {title ?? strings.locationModalTitle}
             </Text>
-            <TouchableOpacity onPress={onClose} hitSlop={10}>
+            <TouchableOpacity
+              onPress={onClose}
+              hitSlop={6}
+              style={styles.closeBtn}
+              accessibilityRole="button"
+              accessibilityLabel={strings.isId ? 'Tutup' : 'Close'}
+            >
               <Ionicons name="close" size={20} color={AppColors.secondaryText} />
             </TouchableOpacity>
           </View>
@@ -80,9 +86,15 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
               placeholder={strings.locationSearchPlaceholder}
               placeholderTextColor={AppColors.tertiaryText}
               style={styles.searchInput}
+              accessibilityLabel={strings.locationSearchPlaceholder}
             />
             {query.length > 0 && (
-              <TouchableOpacity onPress={() => setQuery('')} hitSlop={8}>
+              <TouchableOpacity
+                onPress={() => setQuery('')}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={strings.isId ? 'Hapus pencarian' : 'Clear search'}
+              >
                 <Ionicons name="close-circle" size={16} color={AppColors.secondaryText} />
               </TouchableOpacity>
             )}
@@ -92,11 +104,20 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
             data={filtered}
             keyExtractor={(item) => item.id}
             ItemSeparatorComponent={() => <View style={styles.divider} />}
+            ListEmptyComponent={
+              <Text style={styles.emptyText}>
+                {strings.isId
+                  ? 'Kota tidak ditemukan. Coba nama lain.'
+                  : 'No city found. Try another name.'}
+              </Text>
+            }
             renderItem={({ item }) => {
               const isSelected = item.id === selectedId;
               return (
                 <TouchableOpacity
                   style={styles.row}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isSelected }}
                   onPress={() => {
                     onSelect(item);
                     setQuery('');
@@ -119,7 +140,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
                       {item.name}
                     </Text>
                     <Text style={[AppTypography.bodySmall, styles.coords]}>
-                      {item.region} • {item.latitude.toFixed(2)}°, {item.longitude.toFixed(2)}°
+                      {item.region}
                     </Text>
                   </View>
                 </TouchableOpacity>
@@ -177,13 +198,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: AppColors.hairlineBorder,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    minHeight: 48,
     gap: 8,
     marginBottom: 8,
   },
   searchInput: {
     flex: 1,
-    fontSize: 13,
+    fontSize: 15,
     color: AppColors.primaryText,
     paddingVertical: 0,
   },
@@ -195,6 +216,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 12,
+    minHeight: 56,
+  },
+  closeBtn: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: -10,
+  },
+  emptyText: {
+    paddingVertical: 24,
+    textAlign: 'center',
+    fontSize: 14,
+    color: AppColors.secondaryText,
   },
   rowIcon: {
     marginRight: 12,
@@ -203,7 +238,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   rowTitle: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '500',
     color: AppColors.primaryText,
     marginBottom: 2,

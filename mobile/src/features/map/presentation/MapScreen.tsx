@@ -150,7 +150,7 @@ export const MapScreen: React.FC = () => {
 
   return (
     <View style={styles.root}>
-      {/* Haulix Operations Filter & Switch Bar */}
+      {/* Operations Filter & Switch Bar */}
       <View style={styles.opsBar}>
         <ScrollView
           horizontal
@@ -289,7 +289,7 @@ export const MapScreen: React.FC = () => {
               <Text style={styles.legendText}>{isId ? 'Rendah' : 'Low'}</Text>
             </View>
             <Text style={styles.legendMeta} numberOfLines={1}>
-              {formatLocationDisplayName(selectedLocation)} • © OSM • NASA FIRMS
+              {formatLocationDisplayName(selectedLocation)} â€¢ Â© OSM â€¢ NASA FIRMS
             </Text>
           </View>
         )}
@@ -357,7 +357,7 @@ export const MapScreen: React.FC = () => {
                 />
                 <DetailRow
                   label={isId ? 'Satelit' : 'Satellite'}
-                  value={`${selectedHotspot.satellite} • ${selectedHotspot.instrument}`}
+                  value={`${selectedHotspot.satellite} â€¢ ${selectedHotspot.instrument}`}
                 />
               </View>
 
@@ -410,7 +410,7 @@ export const MapScreen: React.FC = () => {
                 <View style={styles.mobileHudTile}>
                   <Text style={styles.mobileHudLabel}>PM2.5</Text>
                   <Text style={styles.mobileHudVal}>
-                    {selectedAqiPoint.pm25.toFixed(1)} µg/m³
+                    {selectedAqiPoint.pm25.toFixed(1)} Âµg/mÂ³
                   </Text>
                 </View>
               </View>
