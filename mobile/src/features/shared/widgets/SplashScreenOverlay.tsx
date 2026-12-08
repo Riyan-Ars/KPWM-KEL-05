@@ -57,6 +57,7 @@ export const SplashScreenOverlay: React.FC = () => {
   const { locale } = useFireguard();
   const [visible, setVisible] = useState(true);
   const [bootPct, setBootPct] = useState(0);
+  const skipRef = useRef<(() => void) | null>(null);
 
   // Master container exit warp (zoom-through portal + dissolve)
   const overlayOpacity = useRef(new Animated.Value(1)).current;
@@ -360,17 +361,20 @@ export const SplashScreenOverlay: React.FC = () => {
     }, 45);
 
     // 11. Cinematic Portal Zoom-Through Exit after 3.05s
-    const exitTimer = setTimeout(() => {
+    let exiting = false;
+    const runExit = (dur: number) => {
+      if (exiting) return;
+      exiting = true;
       Animated.parallel([
         Animated.timing(stageExitScale, {
           toValue: 1.26,
-          duration: 460,
+          duration: dur,
           easing: Easing.in(Easing.cubic),
           useNativeDriver: USE_NATIVE_DRIVER,
         }),
         Animated.timing(overlayOpacity, {
           toValue: 0,
-          duration: 460,
+          duration: dur,
           easing: Easing.inOut(Easing.cubic),
           useNativeDriver: USE_NATIVE_DRIVER,
         }),
@@ -384,7 +388,13 @@ export const SplashScreenOverlay: React.FC = () => {
         sparkLoops.forEach((l) => l.stop());
         setVisible(false);
       });
-    }, 1800);
+    };
+    const exitTimer = setTimeout(() => runExit(460), 1800);
+    // Ketuk di mana saja untuk melewati splash.
+    skipRef.current = () => {
+      clearTimeout(exitTimer);
+      runExit(180);
+    };
 
     return () => {
       clearInterval(pctInterval);
@@ -471,7 +481,9 @@ export const SplashScreenOverlay: React.FC = () => {
 
   return (
     <Animated.View
-      pointerEvents="none"
+      pointerEvents="auto"
+      onTouchEnd={() => skipRef.current?.()}
+      accessibilityLabel={locale === 'id' ? 'Ketuk untuk melewati' : 'Tap to skip'}
       style={[styles.overlay, { opacity: overlayOpacity }]}
     >
       <Animated.View
