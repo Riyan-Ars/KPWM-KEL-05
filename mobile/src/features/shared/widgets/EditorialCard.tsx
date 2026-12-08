@@ -21,7 +21,7 @@ export const EditorialCard: React.FC<EditorialCardProps> = ({
   backgroundColor = AppColors.surfaceCard,
   borderColor = AppColors.hairlineBorder,
   borderWidth = 1,
-  borderRadius = 14,
+  borderRadius = 16,
 }) => {
   const cardStyle: ViewStyle = {
     backgroundColor,

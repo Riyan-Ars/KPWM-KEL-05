@@ -237,9 +237,9 @@ export const ProfileScreen: React.FC = () => {
               maximumValue={150}
               step={15}
               value={alertRadiusKm}
-              minimumTrackTintColor={AppColors.emberVermilion}
+              minimumTrackTintColor={AppColors.signalLime}
               maximumTrackTintColor={AppColors.surfaceElevated}
-              thumbTintColor={AppColors.emberVermilion}
+              thumbTintColor={AppColors.pureWhite}
               onValueChange={setAlertRadiusKm}
             />
             <Text style={AppTypography.bodySmall}>
@@ -301,7 +301,7 @@ export const ProfileScreen: React.FC = () => {
               <Switch
                 value={notifyHotspots}
                 onValueChange={setNotifyHotspots}
-                trackColor={{ false: AppColors.surfaceElevated, true: AppColors.emberVermilion }}
+                trackColor={{ false: AppColors.surfaceElevated, true: AppColors.signalLime }}
                 thumbColor={AppColors.pureWhite}
               />
             </View>
@@ -320,7 +320,7 @@ export const ProfileScreen: React.FC = () => {
               <Switch
                 value={notifyAqi}
                 onValueChange={setNotifyAqi}
-                trackColor={{ false: AppColors.surfaceElevated, true: AppColors.emberVermilion }}
+                trackColor={{ false: AppColors.surfaceElevated, true: AppColors.signalLime }}
                 thumbColor={AppColors.pureWhite}
               />
             </View>
@@ -491,7 +491,7 @@ const styles = StyleSheet.create({
     backgroundColor: AppColors.surfaceElevated,
   },
   segmentBtnActive: {
-    backgroundColor: AppColors.emberVermilion,
+    backgroundColor: AppColors.pureWhite,
   },
   segmentText: {
     fontSize: 11.5,
@@ -499,7 +499,7 @@ const styles = StyleSheet.create({
     color: AppColors.secondaryText,
   },
   segmentTextActive: {
-    color: AppColors.pureWhite,
+    color: AppColors.inkDark,
   },
   zoneHeader: {
     flexDirection: 'row',
@@ -520,17 +520,15 @@ const styles = StyleSheet.create({
     borderColor: AppColors.hairlineBorder,
   },
   changeBtn: {
-    borderWidth: 1,
-    borderColor: withAlpha(AppColors.emberVermilion, 0.45),
-    backgroundColor: withAlpha(AppColors.emberVermilion, 0.12),
-    borderRadius: 8,
-    paddingHorizontal: 12,
+    backgroundColor: AppColors.pureWhite,
+    borderRadius: 999,
+    paddingHorizontal: 14,
     paddingVertical: 7,
   },
   changeBtnText: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: AppColors.emberVermilion,
+    fontSize: 12,
+    fontWeight: '700',
+    color: AppColors.inkDark,
   },
   divider: {
     height: 1,

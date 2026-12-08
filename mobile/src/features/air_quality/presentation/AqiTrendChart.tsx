@@ -87,8 +87,8 @@ export const AqiTrendChart: React.FC<AqiTrendChartProps> = ({ points }) => {
       <Svg width={width} height={height}>
         <Defs>
           <LinearGradient id="aqiGrad" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0%" stopColor={AppColors.skyCyan} stopOpacity="0.22" />
-            <Stop offset="100%" stopColor={AppColors.skyCyan} stopOpacity="0.01" />
+            <Stop offset="0%" stopColor={AppColors.signalLime} stopOpacity="0.22" />
+            <Stop offset="100%" stopColor={AppColors.signalLime} stopOpacity="0.01" />
           </LinearGradient>
         </Defs>
 
@@ -125,7 +125,7 @@ export const AqiTrendChart: React.FC<AqiTrendChartProps> = ({ points }) => {
             width={chart.barW}
             height={c.barH}
             rx={2}
-            fill="rgba(56, 189, 248, 0.14)"
+            fill="rgba(74, 222, 128, 0.14)"
           />
         ))}
 
@@ -133,7 +133,7 @@ export const AqiTrendChart: React.FC<AqiTrendChartProps> = ({ points }) => {
         <Path
           d={chart.linePath}
           fill="none"
-          stroke={AppColors.skyCyan}
+          stroke={AppColors.signalLime}
           strokeWidth={2}
           strokeLinecap="round"
         />
@@ -142,7 +142,7 @@ export const AqiTrendChart: React.FC<AqiTrendChartProps> = ({ points }) => {
           if (idx % 4 !== 0) return null;
           return (
             <React.Fragment key={`lbl-${idx}`}>
-              <Circle cx={c.x} cy={c.y} r={2.5} fill={AppColors.skyCyan} />
+              <Circle cx={c.x} cy={c.y} r={2.5} fill={AppColors.signalLime} />
               <SvgText
                 x={c.x}
                 y={height - 6}

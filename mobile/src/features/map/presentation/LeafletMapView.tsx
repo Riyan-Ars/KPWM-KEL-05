@@ -87,34 +87,41 @@ function buildLeafletHtml(props: {
       padding: 0;
       width: 100%;
       height: 100%;
-      background: #090C10;
+      background: #111215;
       overflow: hidden;
     }
-    .leaflet-tile-pane { filter: invert(1) hue-rotate(190deg) brightness(0.88) contrast(1.02) saturate(0.55); }
+    .leaflet-tile-pane { filter: grayscale(1) invert(1) brightness(0.76) contrast(1.16); }
     .aqi-pill {
       display: inline-flex;
       align-items: center;
-      justify-content: center;
-      padding: 3px 7px;
-      border-radius: 6px;
-      border: 1px solid rgba(255,255,255,0.28);
-      color: #FFFFFF;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(23, 25, 29, 0.94);
+      border: 1px solid rgba(255,255,255,0.16);
+      color: #F3F4F6;
       font-family: -apple-system, BlinkMacSystemFont, 'Roboto', sans-serif;
       font-size: 10px;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
+    .aqi-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 3px;
+      display: inline-block;
+    }
     .hs-dot {
       border-radius: 50%;
     }
     .center-pin {
-      width: 16px;
-      height: 16px;
-      border-radius: 8px;
-      background: #38BDF8;
-      border: 2.5px solid #090C10;
-      box-shadow: 0 0 0 2px #38BDF8;
+      width: 14px;
+      height: 14px;
+      border-radius: 7px;
+      background: #FFFFFF;
+      border: 2.5px solid #0C0D0F;
+      box-shadow: 0 0 0 2px #4ADE80;
     }
   </style>
 </head>
@@ -153,10 +160,10 @@ function buildLeafletHtml(props: {
       if (cfg.showHotspots) {
         L.circle([cfg.centerLat, cfg.centerLon], {
           radius: cfg.alertRadiusKm * 1000,
-          color: 'rgba(56, 189, 248, 0.65)',
+          color: 'rgba(255, 255, 255, 0.35)',
           weight: 1.2,
-          dashArray: '4 4',
-          fillColor: 'rgba(56, 189, 248, 0.06)',
+          dashArray: '5 5',
+          fillColor: 'rgba(74, 222, 128, 0.05)',
           fillOpacity: 1
         }).addTo(overlayGroup);
       }
@@ -165,9 +172,9 @@ function buildLeafletHtml(props: {
         cfg.aqiPayload.forEach(function(pt) {
           const icon = L.divIcon({
             className: '',
-            iconSize: [44, 24],
-            iconAnchor: [22, 12],
-            html: '<div class="aqi-pill" style="background:' + pt.color + '">AQI ' + pt.aqi + '</div>'
+            iconSize: [56, 24],
+            iconAnchor: [28, 12],
+            html: '<div class="aqi-pill"><span class="aqi-dot" style="background:' + pt.color + '"></span>AQI ' + pt.aqi + '</div>'
           });
           const marker = L.marker([pt.lat, pt.lon], { icon: icon }).addTo(overlayGroup);
           marker.on('click', function(ev) {
@@ -396,10 +403,10 @@ export const LeafletMapView: React.FC<LeafletMapViewProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0F141A',
+    backgroundColor: '#111215',
   },
   webview: {
     flex: 1,
-    backgroundColor: '#0F141A',
+    backgroundColor: '#111215',
   },
 });

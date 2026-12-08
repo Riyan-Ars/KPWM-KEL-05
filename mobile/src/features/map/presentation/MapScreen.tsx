@@ -3,28 +3,36 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { AppColors, withAlpha } from '../../../core/theme/colors';
-import { AppTypography } from '../../../core/theme/typography';
 import { DateFormatters } from '../../../core/utils/dateFormatters';
 import { GeoUtils } from '../../../core/utils/geoUtils';
 import { useFireguard } from '../../../state/FireguardContext';
+import { getAqiCategoryColor, getAqiCategoryLabel } from '../../air_quality/data/airQualityModel';
+import { airQualityRepository } from '../../air_quality/data/airQualityRepository';
 import {
   getHotspotConfidenceLabel,
   getHotspotStatusColor,
   HotspotModel,
 } from '../../hotspots/data/hotspotModel';
-import { airQualityRepository } from '../../air_quality/data/airQualityRepository';
-import { getAqiCategoryLabel } from '../../air_quality/data/airQualityModel';
 import { formatLocationDisplayName } from '../../profile/data/locationPreset';
 import { EditorialCard } from '../../shared/widgets/EditorialCard';
+import { StatusBadge } from '../../shared/widgets/StatusBadge';
+import {
+  CompassRoseDial,
+  LiquidCircleGauge,
+  RadialArcGauge,
+  SegmentedProgressBar,
+} from '../../shared/widgets/TelemetryGauges';
+import { getWindDirectionLabel } from '../../weather/data/weatherModel';
 import { LeafletMapView, MapCommand, RegionalAqiPoint } from './LeafletMapView';
 
-type MapFilter = 'all' | 'highConfidenceOnly' | 'mediumConfidence' | 'within25km' | 'within50km';
-type MapLayerMode = 'combined' | 'hotspots' | 'airQuality' | 'baseOnly';
+type MapFilter = 'all' | 'highConfidenceOnly' | 'mediumConfidence' | 'within50km';
 
 const REGIONAL_AQI_POINTS: readonly RegionalAqiPoint[] = [
   { name: 'Banda Aceh', lat: 5.5483, lon: 95.3238, aqi: 48, pm25: 12.4, cat: 'Baik' },
@@ -50,18 +58,23 @@ export const MapScreen: React.FC = () => {
     selectedLocation,
     hotspots,
     alertRadiusKm,
+    weather,
     refreshAll,
   } = useFireguard();
 
+  const { width } = useWindowDimensions();
+  const isDesktopHud = width >= 720;
+  const isId = strings.isId;
+
   const [filter, setFilter] = useState<MapFilter>('all');
-  const [layerMode, setLayerMode] = useState<MapLayerMode>('combined');
+  const [showHotspots, setShowHotspots] = useState(true);
+  const [showAirQuality, setShowAirQuality] = useState(true);
   const [selectedHotspot, setSelectedHotspot] = useState<HotspotModel | null>(null);
   const [selectedAqiPoint, setSelectedAqiPoint] = useState<RegionalAqiPoint | null>(null);
   const [mapCommand, setMapCommand] = useState<MapCommand | null>(null);
   const [regionalPoints, setRegionalPoints] =
     useState<readonly RegionalAqiPoint[]>(REGIONAL_AQI_POINTS);
 
-  // Replace the static baseline with live AQI from the API for every city
   useEffect(() => {
     let active = true;
     (async () => {
@@ -69,7 +82,12 @@ export const MapScreen: React.FC = () => {
         REGIONAL_AQI_POINTS.map(async (pt) => {
           try {
             const aq = await airQualityRepository.fetchAirQuality(pt.lat, pt.lon);
-            return { ...pt, aqi: aq.usAqi, pm25: aq.pm2_5, cat: getAqiCategoryLabel(aq.usAqi) };
+            return {
+              ...pt,
+              aqi: aq.usAqi,
+              pm25: aq.pm2_5,
+              cat: getAqiCategoryLabel(aq.usAqi, isId),
+            };
           } catch {
             return pt;
           }
@@ -80,10 +98,17 @@ export const MapScreen: React.FC = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [isId]);
 
-  const showHotspots = layerMode === 'combined' || layerMode === 'hotspots';
-  const showAirQuality = layerMode === 'combined' || layerMode === 'airQuality';
+  const counts = useMemo(
+    () => ({
+      all: hotspots.length,
+      high: hotspots.filter((h) => h.confidence === 'high').length,
+      medium: hotspots.filter((h) => h.confidence === 'nominal').length,
+      within50: hotspots.filter((h) => (h.distanceKm ?? 9999) <= 50).length,
+    }),
+    [hotspots],
+  );
 
   const filteredHotspots = useMemo(() => {
     return hotspots.filter((h) => {
@@ -94,8 +119,6 @@ export const MapScreen: React.FC = () => {
           return h.confidence === 'high';
         case 'mediumConfidence':
           return h.confidence === 'nominal';
-        case 'within25km':
-          return (h.distanceKm ?? 999) <= 25.0;
         case 'within50km':
           return (h.distanceKm ?? 999) <= 50.0;
       }
@@ -108,42 +131,68 @@ export const MapScreen: React.FC = () => {
 
   return (
     <View style={styles.root}>
-      {/* Compact Tactical Sub-bar */}
-      <View style={styles.subBar}>
-        <View style={styles.subBarLeft}>
-          <Text style={AppTypography.microLabel}>{strings.mapTitle}</Text>
-          <Text style={styles.subBarStats} numberOfLines={1}>
-            {filteredHotspots.length} {strings.isId ? 'titik panas' : 'hotspots'} •{' '}
-            {formatLocationDisplayName(selectedLocation)}
-          </Text>
-        </View>
-        <View style={styles.appBarActions}>
-          <TouchableOpacity
-            style={styles.indoBtn}
-            onPress={() => sendCamera(-2.0, 118.0, 4)}
-            accessibilityLabel={strings.mapGlobalReset}
-          >
-            <Ionicons name="globe-outline" size={14} color={AppColors.skyCyan} />
-            <Text style={styles.indoBtnText}>{strings.mapIndonesiaBtn}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.iconBtn}
-            onPress={() => sendCamera(selectedLocation.latitude, selectedLocation.longitude, 9)}
-            accessibilityLabel={strings.mapMyLocation}
-          >
-            <Ionicons name="locate" size={17} color={AppColors.primaryText} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.iconBtn}
-            onPress={() => refreshAll()}
-            accessibilityLabel={strings.mapRefresh}
-          >
-            <Ionicons name="refresh" size={17} color={AppColors.primaryText} />
-          </TouchableOpacity>
-        </View>
+      {/* Haulix Operations Filter & Switch Bar */}
+      <View style={styles.opsBar}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.opsBarInner}
+        >
+          {(
+            [
+              [strings.mapFilterAll, counts.all, 'all'],
+              [strings.mapFilterHighConf, counts.high, 'highConfidenceOnly'],
+              [isId ? 'Sedang' : 'Nominal', counts.medium, 'mediumConfidence'],
+              ['50 km', counts.within50, 'within50km'],
+            ] as const
+          ).map(([label, count, mode]) => {
+            const active = filter === mode;
+            return (
+              <TouchableOpacity
+                key={mode}
+                style={[styles.countPill, active && styles.countPillActive]}
+                onPress={() => setFilter(mode)}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.countPillLabel, active && styles.countPillLabelActive]}>
+                  {label}
+                </Text>
+                <View style={[styles.countBadge, active && styles.countBadgeActive]}>
+                  <Text style={[styles.countBadgeText, active && styles.countBadgeTextActive]}>
+                    {count}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+
+          <View style={styles.barDivider} />
+
+          <View style={styles.toggleItem}>
+            <Text style={styles.toggleLabel}>
+              {isId ? 'Titik Panas' : 'Hotspots'}
+            </Text>
+            <Switch
+              value={showHotspots}
+              onValueChange={setShowHotspots}
+              trackColor={{ false: '#2A2D35', true: AppColors.signalLime }}
+              thumbColor={AppColors.pureWhite}
+            />
+          </View>
+
+          <View style={styles.toggleItem}>
+            <Text style={styles.toggleLabel}>AQI</Text>
+            <Switch
+              value={showAirQuality}
+              onValueChange={setShowAirQuality}
+              trackColor={{ false: '#2A2D35', true: AppColors.signalLime }}
+              thumbColor={AppColors.pureWhite}
+            />
+          </View>
+        </ScrollView>
       </View>
 
-      {/* Map Stack */}
+      {/* Full-Canvas Monochrome Map + Floating HUD */}
       <View style={styles.mapContainer}>
         <LeafletMapView
           centerLat={selectedLocation.latitude}
@@ -169,235 +218,201 @@ export const MapScreen: React.FC = () => {
           }}
         />
 
-        {/* Top Filter & Layer Bar */}
-        <View style={styles.topControls} pointerEvents="box-none">
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillRow}>
-            {(
-              [
-                [strings.mapLayerCombined, 'combined'],
-                [strings.mapLayerHotspots, 'hotspots'],
-                [strings.mapLayerAirQuality, 'airQuality'],
-                [strings.mapLayerBaseOnly, 'baseOnly'],
-              ] as const
-            ).map(([label, mode]) => {
-              const active = layerMode === mode;
-              return (
-                <TouchableOpacity
-                  key={mode}
-                  style={[styles.layerPill, active && styles.layerPillActive]}
-                  onPress={() => setLayerMode(mode)}
-                >
-                  <Text style={[styles.layerPillText, active && styles.layerPillTextActive]}>
-                    {label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-
-          {showHotspots && (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={[styles.pillRow, { marginTop: 8 }]}
-            >
-              {(
-                [
-                  [strings.mapFilterAll, 'all'],
-                  [strings.mapFilterHighConf, 'highConfidenceOnly'],
-                  [strings.isId ? 'Sedang' : 'Medium', 'mediumConfidence'],
-                  [strings.mapFilterWithin25km, 'within25km'],
-                  [strings.mapFilterWithin50km, 'within50km'],
-                ] as const
-              ).map(([label, mode]) => {
-                const active = filter === mode;
-                return (
-                  <TouchableOpacity
-                    key={mode}
-                    style={[styles.filterChip, active && styles.filterChipActive]}
-                    onPress={() => setFilter(mode)}
-                  >
-                    <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
-                      {label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          )}
+        {/* Floating Top-Right Wind Compass Rose (signature Haulix widget) */}
+        <View style={styles.compassFloating} pointerEvents="none">
+          <CompassRoseDial
+            degrees={weather?.windDirection ?? 315}
+            directionLabel={
+              weather ? getWindDirectionLabel(weather.windDirection, isId) : 'NW'
+            }
+            subLabel={weather ? `${weather.windSpeed.toFixed(0)} km/h` : undefined}
+            size={isDesktopHud ? 82 : 68}
+          />
         </View>
 
-        {/* Bottom-Left Dynamic Legend */}
-        <View
-          style={[
-            styles.legendWrapper,
-            { bottom: selectedHotspot || selectedAqiPoint ? 210 : 20 },
-          ]}
-        >
-          <View style={styles.legendCard}>
-            {showHotspots && (
-              <>
-                <Text style={styles.legendHeader}>{strings.mapLegendAnomaly}</Text>
-                <LegendRow color={AppColors.hotspotHigh} label={strings.mapLegendHighConf} />
-                <LegendRow color={AppColors.hotspotNominal} label={strings.mapLegendNominalConf} />
-                <LegendRow color={AppColors.hotspotLow} label={strings.mapLegendLowConf} />
-              </>
-            )}
-            {showHotspots && showAirQuality && <View style={styles.legendDivider} />}
-            {showAirQuality && (
-              <>
-                <Text style={styles.legendHeader}>{strings.mapLegendAqi}</Text>
-                <LegendRow color={AppColors.statusGood} label={strings.mapLegendGood} />
-                <LegendRow color={AppColors.statusModerate} label={strings.mapLegendModerate} />
-                <LegendRow
-                  color={AppColors.statusUnhealthySensitive}
-                  label={strings.mapLegendSensitive}
-                />
-                <LegendRow color={AppColors.statusUnhealthy} label={strings.mapLegendUnhealthy} />
-              </>
-            )}
-            <View style={styles.legendDivider} />
-            <Text style={styles.legendAttrib}>© OpenStreetMap • NASA FIRMS • Open-Meteo</Text>
-          </View>
-        </View>
-
-        {/* Floating Quick Camera Controls (thumb-friendly on bottom-right) */}
-        {!selectedHotspot && !selectedAqiPoint && (
-          <View style={styles.fabGroup}>
+        {/* Floating Vertical Map Tool Stack (Bottom-Right) */}
+        {(!selectedHotspot && !selectedAqiPoint) || isDesktopHud ? (
+          <View style={styles.toolStack}>
             <TouchableOpacity
-              style={styles.fabBtn}
+              style={styles.toolBtn}
               onPress={() => sendCamera(-2.0, 118.0, 4)}
               accessibilityLabel={strings.mapGlobalReset}
             >
-              <Ionicons name="globe-outline" size={18} color={AppColors.skyCyan} />
+              <Ionicons name="globe-outline" size={18} color={AppColors.primaryText} />
             </TouchableOpacity>
             <TouchableOpacity
-              style={styles.fabBtn}
-              onPress={() => sendCamera(selectedLocation.latitude, selectedLocation.longitude, 9)}
+              style={styles.toolBtn}
+              onPress={() =>
+                sendCamera(selectedLocation.latitude, selectedLocation.longitude, 9)
+              }
               accessibilityLabel={strings.mapMyLocation}
             >
-              <Ionicons name="locate" size={18} color={AppColors.primaryText} />
+              <Ionicons name="locate" size={18} color={AppColors.signalLime} />
             </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.toolBtn}
+              onPress={() => refreshAll()}
+              accessibilityLabel={strings.mapRefresh}
+            >
+              <Ionicons name="refresh" size={17} color={AppColors.secondaryText} />
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
+        {/* Compact Legend Pill (Bottom-Left when HUD is closed) */}
+        {!selectedHotspot && !selectedAqiPoint && (
+          <View style={styles.legendFloating} pointerEvents="none">
+            <View style={styles.legendRow}>
+              <View style={[styles.legendDot, { backgroundColor: AppColors.hotspotHigh }]} />
+              <Text style={styles.legendText}>{isId ? 'Tinggi' : 'High'}</Text>
+              <View style={[styles.legendDot, { backgroundColor: AppColors.hotspotNominal }]} />
+              <Text style={styles.legendText}>{isId ? 'Sedang' : 'Nominal'}</Text>
+              <View style={[styles.legendDot, { backgroundColor: AppColors.hotspotLow }]} />
+              <Text style={styles.legendText}>{isId ? 'Rendah' : 'Low'}</Text>
+            </View>
+            <Text style={styles.legendMeta}>
+              {formatLocationDisplayName(selectedLocation)} • © OSM • NASA FIRMS
+            </Text>
           </View>
         )}
 
-        {/* Hotspot Detail Panel */}
+        {/* Selected Hotspot HUD Telemetry Inspector (Top-Left on Desktop, Bottom Sheet on Mobile) */}
         {selectedHotspot && (
-          <View style={styles.detailModalWrapper}>
+          <View style={isDesktopHud ? styles.hudLeftFloating : styles.hudBottomSheet}>
             <EditorialCard
-              padding={14}
-              borderColor={withAlpha(AppColors.alertOrange, 0.4)}
-              borderWidth={1.5}
+              padding={16}
+              backgroundColor="rgba(23, 25, 29, 0.96)"
+              borderColor={AppColors.hairlineBorderStrong}
             >
-              <View style={styles.sheetHandle} />
-              <View style={styles.detailHeader}>
-                <View style={styles.detailTitleRow}>
-                  <View
-                    style={[
-                      styles.detailIconBox,
-                      { backgroundColor: withAlpha(getHotspotStatusColor(selectedHotspot.confidence), 0.12) },
-                    ]}
-                  >
-                    <Ionicons
-                      name="radio"
-                      size={16}
-                      color={getHotspotStatusColor(selectedHotspot.confidence)}
-                    />
-                  </View>
-                  <View>
-                    <Text style={styles.detailHeading}>{selectedHotspot.satellite}</Text>
-                    <Text style={styles.detailSubheading}>{selectedHotspot.instrument}</Text>
-                  </View>
+              {!isDesktopHud && <View style={styles.sheetHandle} />}
+              <View style={styles.hudHeader}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.hudCode} numberOfLines={1}>
+                    {selectedHotspot.id}
+                  </Text>
+                  <Text style={styles.hudSub}>
+                    {selectedHotspot.satellite} • {selectedHotspot.instrument}
+                  </Text>
                 </View>
-                <TouchableOpacity onPress={() => setSelectedHotspot(null)} hitSlop={8}>
-                  <Ionicons name="close" size={18} color={AppColors.primaryText} />
+                <StatusBadge
+                  label={getHotspotConfidenceLabel(selectedHotspot.confidence, isId)}
+                  color={getHotspotStatusColor(selectedHotspot.confidence)}
+                  showDot={false}
+                />
+                <TouchableOpacity
+                  onPress={() => setSelectedHotspot(null)}
+                  hitSlop={10}
+                  style={styles.closeBtn}
+                >
+                  <Ionicons name="close" size={16} color={AppColors.secondaryText} />
                 </TouchableOpacity>
               </View>
 
-              <View style={styles.detailDivider} />
-
-              <View style={styles.detailGridRow}>
-                <DetailCol
-                  title={strings.coordinates}
-                  value={GeoUtils.formatCoordinate(
+              <View style={styles.hudProgressWrap}>
+                <SegmentedProgressBar
+                  label={GeoUtils.formatCoordinate(
                     selectedHotspot.latitude,
                     selectedHotspot.longitude,
                   )}
-                />
-                <DetailCol
-                  title={strings.confidence}
-                  value={getHotspotConfidenceLabel(selectedHotspot.confidence, strings.isId)}
-                />
-                <DetailCol
-                  title={strings.distance}
-                  value={
+                  rightValue={
                     selectedHotspot.distanceKm !== undefined
-                      ? GeoUtils.formatDistance(selectedHotspot.distanceKm, strings.isId)
+                      ? GeoUtils.formatDistance(selectedHotspot.distanceKm, isId)
                       : '—'
                   }
+                  ratio={Math.min(1, selectedHotspot.frp / 40)}
+                  color={getHotspotStatusColor(selectedHotspot.confidence)}
                 />
               </View>
 
-              <View style={[styles.detailGridRow, { marginTop: 8 }]}>
-                <DetailCol
-                  title={strings.brightness}
-                  value={`${selectedHotspot.brightness.toFixed(1)} K`}
-                />
-                <DetailCol
-                  title={strings.radiativePower}
-                  value={`${selectedHotspot.frp.toFixed(1)} MW`}
-                />
-                <DetailCol
-                  title={strings.observationTime}
-                  value={DateFormatters.timeAgo(selectedHotspot.acquisitionTime, strings.isId)}
-                />
+              {isDesktopHud ? (
+                <View style={styles.hudGaugesRow}>
+                  <RadialArcGauge
+                    title="FRP"
+                    topRightTag="Max 50"
+                    valueText={selectedHotspot.frp.toFixed(1)}
+                    unitText="MW"
+                    progress={Math.min(1, selectedHotspot.frp / 50)}
+                    accentColor={getHotspotStatusColor(selectedHotspot.confidence)}
+                    size={106}
+                  />
+                  <LiquidCircleGauge
+                    title={strings.brightness}
+                    valueText={`${selectedHotspot.brightness.toFixed(0)}K`}
+                    unitText={DateFormatters.timeAgo(selectedHotspot.acquisitionTime, isId)}
+                    fillRatio={Math.min(0.95, Math.max(0.15, (selectedHotspot.brightness - 290) / 90))}
+                    fillColor={AppColors.amberGold}
+                    size={106}
+                  />
+                </View>
+              ) : (
+                <View style={styles.mobileHudGrid}>
+                  <View style={styles.mobileHudTile}>
+                    <Text style={styles.mobileHudLabel}>{strings.radiativePower}</Text>
+                    <Text style={styles.mobileHudVal}>{selectedHotspot.frp.toFixed(1)} MW</Text>
+                  </View>
+                  <View style={styles.mobileHudTile}>
+                    <Text style={styles.mobileHudLabel}>{strings.brightness}</Text>
+                    <Text style={styles.mobileHudVal}>
+                      {selectedHotspot.brightness.toFixed(1)} K
+                    </Text>
+                  </View>
+                  <View style={styles.mobileHudTile}>
+                    <Text style={styles.mobileHudLabel}>{strings.observationTime}</Text>
+                    <Text style={styles.mobileHudVal}>
+                      {DateFormatters.timeAgo(selectedHotspot.acquisitionTime, isId)}
+                    </Text>
+                  </View>
+                </View>
+              )}
+
+              <View style={styles.hudAmberBanner}>
+                <Ionicons name="warning-outline" size={14} color={AppColors.amberGold} />
+                <Text style={styles.hudAmberText} numberOfLines={2}>
+                  {strings.satelliteDisclaimer}
+                </Text>
               </View>
             </EditorialCard>
           </View>
         )}
 
-        {/* Air Quality Detail Panel */}
+        {/* Selected City AQI HUD Card */}
         {selectedAqiPoint && (
-          <View style={styles.detailModalWrapper}>
+          <View style={isDesktopHud ? styles.hudLeftFloating : styles.hudBottomSheet}>
             <EditorialCard
-              padding={14}
-              borderColor={withAlpha(AppColors.statusModerate, 0.4)}
-              borderWidth={1.5}
+              padding={16}
+              backgroundColor="rgba(23, 25, 29, 0.96)"
+              borderColor={AppColors.hairlineBorderStrong}
             >
-              <View style={styles.sheetHandle} />
-              <View style={styles.detailHeader}>
-                <View style={styles.detailTitleRow}>
-                  <View
-                    style={[
-                      styles.detailIconBox,
-                      { backgroundColor: withAlpha(AppColors.statusModerate, 0.15) },
-                    ]}
-                  >
-                    <Ionicons name="cloud-outline" size={16} color={AppColors.statusModerate} />
-                  </View>
-                  <View>
-                    <Text style={styles.detailHeading}>
-                      {selectedAqiPoint.name} — {strings.aqiCurrentTitle}
-                    </Text>
-                    <Text style={styles.detailSubheading}>
-                      Open-Meteo Atmospheric Chemistry (ECMWF)
-                    </Text>
-                  </View>
+              {!isDesktopHud && <View style={styles.sheetHandle} />}
+              <View style={styles.hudHeader}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.hudCode}>{selectedAqiPoint.name}</Text>
+                  <Text style={styles.hudSub}>Open-Meteo ECMWF CAMS</Text>
                 </View>
-                <TouchableOpacity onPress={() => setSelectedAqiPoint(null)} hitSlop={8}>
-                  <Ionicons name="close" size={18} color={AppColors.primaryText} />
+                <StatusBadge
+                  label={selectedAqiPoint.cat}
+                  color={getAqiCategoryColor(selectedAqiPoint.aqi)}
+                />
+                <TouchableOpacity
+                  onPress={() => setSelectedAqiPoint(null)}
+                  hitSlop={10}
+                  style={styles.closeBtn}
+                >
+                  <Ionicons name="close" size={16} color={AppColors.secondaryText} />
                 </TouchableOpacity>
               </View>
 
-              <View style={styles.detailDivider} />
-
-              <View style={styles.detailGridRow}>
-                <DetailCol title={strings.mapIndexStandard} value={`US EPA AQI: ${selectedAqiPoint.aqi}`} />
-                <DetailCol
-                  title={strings.mapFineParticulate}
-                  value={`PM2.5: ${selectedAqiPoint.pm25.toFixed(1)} µg/m³`}
-                />
-                <DetailCol title={strings.mapCategory} value={selectedAqiPoint.cat} />
+              <View style={styles.mobileHudGrid}>
+                <View style={styles.mobileHudTile}>
+                  <Text style={styles.mobileHudLabel}>US EPA AQI</Text>
+                  <Text style={styles.mobileHudVal}>{selectedAqiPoint.aqi}</Text>
+                </View>
+                <View style={styles.mobileHudTile}>
+                  <Text style={styles.mobileHudLabel}>PM2.5</Text>
+                  <Text style={styles.mobileHudVal}>
+                    {selectedAqiPoint.pm25.toFixed(1)} µg/m³
+                  </Text>
+                </View>
               </View>
             </EditorialCard>
           </View>
@@ -407,191 +422,151 @@ export const MapScreen: React.FC = () => {
   );
 };
 
-const LegendRow: React.FC<{ color: string; label: string }> = ({ color, label }) => (
-  <View style={styles.legendRow}>
-    <View style={[styles.legendDot, { backgroundColor: color }]} />
-    <Text style={styles.legendText}>{label}</Text>
-  </View>
-);
-
-const DetailCol: React.FC<{ title: string; value: string }> = ({ title, value }) => (
-  <View style={styles.detailCol}>
-    <Text style={styles.detailColTitle}>{title}</Text>
-    <Text style={styles.detailColVal} numberOfLines={1}>
-      {value}
-    </Text>
-  </View>
-);
-
 const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: AppColors.bgPrimary,
   },
-  subBar: {
-    backgroundColor: AppColors.surfaceCard,
+  opsBar: {
+    backgroundColor: AppColors.bgCanvas,
     borderBottomWidth: 1,
     borderBottomColor: AppColors.hairlineBorder,
+    paddingVertical: 9,
+  },
+  opsBarInner: {
     paddingHorizontal: 16,
-    paddingVertical: 10,
-    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: 8,
   },
-  subBarLeft: {
-    flex: 1,
-    minWidth: 0,
+  countPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: AppColors.surfaceCard,
+    borderWidth: 1,
+    borderColor: AppColors.hairlineBorder,
+    borderRadius: 999,
+    paddingLeft: 12,
+    paddingRight: 7,
+    paddingVertical: 5,
   },
-  subBarStats: {
+  countPillActive: {
+    backgroundColor: AppColors.pureWhite,
+    borderColor: AppColors.pureWhite,
+  },
+  countPillLabel: {
     fontSize: 12,
-    fontWeight: '500',
-    color: AppColors.primaryText,
-    marginTop: 2,
+    fontWeight: '600',
+    color: AppColors.secondaryText,
+  },
+  countPillLabelActive: {
+    color: AppColors.inkDark,
+    fontWeight: '700',
+  },
+  countBadge: {
+    backgroundColor: AppColors.surfaceElevated,
+    borderRadius: 999,
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+  },
+  countBadgeActive: {
+    backgroundColor: 'rgba(12, 13, 15, 0.12)',
+  },
+  countBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: AppColors.secondaryText,
     fontVariant: ['tabular-nums'],
   },
-  appBarActions: {
+  countBadgeTextActive: {
+    color: AppColors.inkDark,
+  },
+  barDivider: {
+    width: 1,
+    height: 20,
+    backgroundColor: AppColors.hairlineBorderStrong,
+    marginHorizontal: 4,
+  },
+  toggleItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  indoBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: AppColors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
-    borderRadius: 8,
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-  },
-  indoBtnText: {
-    color: AppColors.primaryText,
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  iconBtn: {
-    backgroundColor: AppColors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
-    borderRadius: 8,
-    padding: 6,
+  toggleLabel: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: AppColors.secondaryText,
   },
   mapContainer: {
     flex: 1,
     position: 'relative',
   },
-  topControls: {
+  compassFloating: {
     position: 'absolute',
-    top: 10,
-    left: 10,
-    right: 10,
+    top: 14,
+    right: 14,
   },
-  pillRow: {
-    gap: 6,
-    paddingRight: 16,
-  },
-  layerPill: {
-    backgroundColor: 'rgba(17, 22, 29, 0.92)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
-  },
-  layerPillActive: {
-    backgroundColor: AppColors.emberVermilion,
-    borderColor: AppColors.emberVermilion,
-  },
-  layerPillText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: AppColors.primaryText,
-  },
-  layerPillTextActive: {
-    color: AppColors.pureWhite,
-    fontWeight: '700',
-  },
-  filterChip: {
-    backgroundColor: 'rgba(17, 22, 29, 0.92)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
-  },
-  filterChipActive: {
-    backgroundColor: AppColors.surfaceElevated,
-    borderColor: AppColors.skyCyan,
-  },
-  filterChipText: {
-    fontSize: 10.5,
-    fontWeight: '600',
-    color: AppColors.secondaryText,
-  },
-  filterChipTextActive: {
-    color: AppColors.skyCyan,
-    fontWeight: '700',
-  },
-  legendWrapper: {
+  toolStack: {
     position: 'absolute',
-    left: 12,
+    right: 14,
+    bottom: 18,
+    backgroundColor: 'rgba(20, 22, 26, 0.94)',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: AppColors.hairlineBorderStrong,
+    padding: 4,
+    gap: 4,
   },
-  legendCard: {
-    backgroundColor: 'rgba(17, 22, 29, 0.94)',
-    padding: 10,
+  toolBtn: {
+    width: 38,
+    height: 38,
     borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  legendFloating: {
+    position: 'absolute',
+    left: 14,
+    bottom: 18,
+    backgroundColor: 'rgba(20, 22, 26, 0.92)',
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: AppColors.hairlineBorder,
-  },
-  legendHeader: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: AppColors.secondaryText,
-    letterSpacing: 1,
-    marginBottom: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
   legendRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 2,
+    gap: 6,
   },
   legendDot: {
     width: 7,
     height: 7,
     borderRadius: 3.5,
-    marginRight: 6,
   },
   legendText: {
-    fontSize: 9.5,
+    fontSize: 10.5,
+    fontWeight: '600',
     color: AppColors.primaryText,
-    fontVariant: ['tabular-nums'],
+    marginRight: 4,
   },
-  legendDivider: {
-    height: 1,
-    backgroundColor: AppColors.hairlineBorder,
-    marginVertical: 5,
-  },
-  legendAttrib: {
-    fontSize: 8,
+  legendMeta: {
+    marginTop: 4,
+    fontSize: 9.5,
     color: AppColors.tertiaryText,
   },
-  fabGroup: {
+  hudLeftFloating: {
     position: 'absolute',
-    right: 12,
-    bottom: 20,
-    gap: 8,
+    top: 14,
+    left: 14,
+    width: 348,
   },
-  fabBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: 'rgba(17, 22, 29, 0.94)',
-    borderWidth: 1,
-    borderColor: AppColors.hairlineBorderStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
+  hudBottomSheet: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    bottom: 14,
   },
   sheetHandle: {
     width: 36,
@@ -601,61 +576,81 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     marginBottom: 10,
   },
-  detailModalWrapper: {
-    position: 'absolute',
-    left: 12,
-    right: 12,
-    bottom: 16,
-    maxWidth: 460,
-  },
-  detailHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  detailTitleRow: {
+  hudHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  hudCode: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: AppColors.primaryText,
+    fontVariant: ['tabular-nums'],
+  },
+  hudSub: {
+    marginTop: 1,
+    fontSize: 11,
+    color: AppColors.secondaryText,
+  },
+  closeBtn: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: AppColors.surfaceElevated,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hudProgressWrap: {
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: AppColors.hairlineBorder,
+  },
+  hudGaugesRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 12,
+  },
+  mobileHudGrid: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 12,
+  },
+  mobileHudTile: {
     flex: 1,
+    backgroundColor: AppColors.surfaceElevated,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: AppColors.hairlineBorder,
+    padding: 10,
   },
-  detailIconBox: {
-    padding: 6,
-    borderRadius: 8,
+  mobileHudLabel: {
+    fontSize: 9.5,
+    fontWeight: '600',
+    color: AppColors.tertiaryText,
   },
-  detailHeading: {
+  mobileHudVal: {
+    marginTop: 3,
     fontSize: 13,
     fontWeight: '700',
     color: AppColors.primaryText,
+    fontVariant: ['tabular-nums'],
   },
-  detailSubheading: {
+  hudAmberBanner: {
+    marginTop: 10,
+    backgroundColor: withAlpha(AppColors.amberGold, 0.09),
+    borderWidth: 1,
+    borderColor: withAlpha(AppColors.amberGold, 0.25),
+    borderRadius: 10,
+    padding: 9,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 7,
+  },
+  hudAmberText: {
+    flex: 1,
     fontSize: 10.5,
     color: AppColors.secondaryText,
-  },
-  detailDivider: {
-    height: 1,
-    backgroundColor: AppColors.hairlineBorder,
-    marginVertical: 8,
-  },
-  detailGridRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  detailCol: {
-    flex: 1,
-  },
-  detailColTitle: {
-    fontSize: 9.5,
-    fontWeight: '700',
-    letterSpacing: 0.6,
-    color: AppColors.secondaryText,
-  },
-  detailColVal: {
-    marginTop: 2,
-    fontSize: 11.5,
-    fontWeight: '600',
-    color: AppColors.primaryText,
-    fontVariant: ['tabular-nums'],
+    lineHeight: 14.5,
   },
 });

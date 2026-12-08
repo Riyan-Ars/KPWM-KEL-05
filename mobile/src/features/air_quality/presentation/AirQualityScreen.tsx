@@ -5,18 +5,15 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   useWindowDimensions,
   View,
 } from 'react-native';
-import { AppConstants } from '../../../core/constants/appConstants';
-import { AppColors } from '../../../core/theme/colors';
+import { AppColors, withAlpha } from '../../../core/theme/colors';
 import { AppTypography } from '../../../core/theme/typography';
 import { DateFormatters } from '../../../core/utils/dateFormatters';
 import { useFireguard } from '../../../state/FireguardContext';
 import {
   getAqiCategoryColor,
-  getAqiCategoryIconName,
   getAqiCategoryLabel,
   getAqiShortHealthAdvice,
 } from '../data/airQualityModel';
@@ -27,6 +24,10 @@ import {
 } from '../../recommendations/domain/recommendationModel';
 import { EditorialCard } from '../../shared/widgets/EditorialCard';
 import { StatusBadge } from '../../shared/widgets/StatusBadge';
+import {
+  LiquidCircleGauge,
+  RadialArcGauge,
+} from '../../shared/widgets/TelemetryGauges';
 import { AqiTrendChart } from './AqiTrendChart';
 
 export const AirQualityScreen: React.FC = () => {
@@ -38,213 +39,240 @@ export const AirQualityScreen: React.FC = () => {
     airQualityLoading,
     airQualityError,
     recommendations,
-    refreshAirQuality,
   } = useFireguard();
 
   const { width } = useWindowDimensions();
   const isWide = width >= 768;
   const isId = locale === 'id';
 
+  if (airQualityLoading && !airQuality) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator size="large" color={AppColors.signalLime} />
+      </View>
+    );
+  }
+
+  if (airQualityError && !airQuality) {
+    return (
+      <View style={styles.center}>
+        <Text style={AppTypography.bodyMedium}>
+          {isId ? 'Gagal memuat kualitas udara:' : 'Error loading air quality:'}{' '}
+          {airQualityError}
+        </Text>
+      </View>
+    );
+  }
+
+  if (!airQuality) return null;
+
+  const aqiColor = getAqiCategoryColor(airQuality.usAqi);
+  const pm25Status =
+    airQuality.pm2_5 > 55
+      ? { label: isId ? 'Tinggi' : 'Critical', color: AppColors.emberVermilion }
+      : airQuality.pm2_5 > 25
+        ? { label: isId ? 'Sedang' : 'High', color: AppColors.amberGold }
+        : { label: 'Normal', color: AppColors.signalLime };
+
   return (
     <View style={styles.root}>
-      {airQualityLoading && !airQuality ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={AppColors.primaryForest} />
-        </View>
-      ) : airQualityError && !airQuality ? (
-        <View style={styles.center}>
-          <Text style={AppTypography.bodyMedium}>
-            Error loading air quality: {airQualityError}
-          </Text>
-        </View>
-      ) : airQuality ? (
-        <ScrollView contentContainerStyle={styles.scrollContent}>
-          <View style={styles.containerMax}>
-            {/* Top Standard Identification Card */}
-            <View style={styles.standardCard}>
-              <Ionicons name="shield-checkmark-outline" size={16} color={AppColors.primaryForest} />
-              <Text style={styles.standardText}>
-                {airQuality.standardName} • {strings.updatedLabel}{' '}
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        <View style={styles.containerMax}>
+          {/* Page Title */}
+          <View style={styles.pageHeader}>
+            <View style={{ flex: 1 }}>
+              <Text style={AppTypography.pageTitle}>
+                {isId ? 'Telemetri Kualitas Udara' : 'Air Quality Telemetry'}
+              </Text>
+              <Text style={styles.pageSub}>
+                {formatLocationDisplayName(selectedLocation)} • {strings.updatedLabel}{' '}
                 {DateFormatters.timeAgo(airQuality.timestamp, isId)}
               </Text>
             </View>
-
-            <View style={styles.gap16} />
-
-            {/* Hero AQI & PM2.5 Readout Card */}
-            <EditorialCard padding={20}>
-              <View style={styles.rowBetween}>
-                <View>
-                  <Text style={AppTypography.microLabel}>{strings.aqiCurrentIndexUpper}</Text>
-                  <Text style={[AppTypography.bodySmall, { marginTop: 2 }]}>
-                    {formatLocationDisplayName(selectedLocation)}
-                  </Text>
-                </View>
-                <StatusBadge
-                  label={getAqiCategoryLabel(airQuality.usAqi, isId)}
-                  color={getAqiCategoryColor(airQuality.usAqi)}
-                  iconName={getAqiCategoryIconName(airQuality.usAqi)}
-                />
-              </View>
-
-              <View style={styles.heroScoreRow}>
-                <Text style={styles.heroScore}>{airQuality.usAqi}</Text>
-                <View style={styles.heroMeta}>
-                  <Text style={styles.indexSub}>
-                    PM2.5: {airQuality.pm2_5.toFixed(1)} µg/m³
-                  </Text>
-                  <Text style={AppTypography.bodySmall}>{strings.aqiIndexScale}</Text>
-                  {airQuality.europeanAqi !== undefined && (
-                    <Text style={[AppTypography.bodySmall, styles.tabularText]}>
-                      EAQI: {airQuality.europeanAqi} ({isId ? 'Standar Eropa' : 'European'})
-                    </Text>
-                  )}
-                </View>
-              </View>
-
-              <View style={styles.divider} />
-
-              {/* 5-segment AQI visual scale */}
-              <View style={styles.aqiScaleRow}>
-                {[
-                  AppColors.statusGood,
-                  AppColors.statusModerate,
-                  AppColors.statusUnhealthySensitive,
-                  AppColors.statusUnhealthy,
-                  AppColors.statusHazardous,
-                ].map((segColor, i) => (
-                  <View key={i} style={[styles.aqiScaleSeg, { backgroundColor: segColor }]} />
-                ))}
-              </View>
-
-              <Text style={styles.adviceText}>{getAqiShortHealthAdvice(airQuality.usAqi, isId)}</Text>
-            </EditorialCard>
-
-            {airQuality.hourlyForecast.length > 0 && (
-              <>
-                <View style={styles.gap16} />
-                <EditorialCard padding={18}>
-                  <View style={styles.rowBetween}>
-                    <Text style={styles.sectionUpper}>{strings.aqiHourlyForecastUpper}</Text>
-                    <Text style={AppTypography.bodySmall}>{strings.aqiNext16Hours}</Text>
-                  </View>
-                  <View style={{ height: 14 }} />
-                  <AqiTrendChart points={airQuality.hourlyForecast} />
-                </EditorialCard>
-              </>
-            )}
-
-            <View style={styles.gap16} />
-
-            {/* Pollutant Breakdown Grid */}
-            <Text style={styles.sectionUpper}>{strings.aqiPollutantsUpper}</Text>
-            <View style={{ height: 10 }} />
-            <View style={styles.grid}>
-              <PollutantItem
-                title={isId ? 'PM2.5 (Halus)' : 'PM2.5 (Fine)'}
-                value={`${airQuality.pm2_5.toFixed(1)} µg/m³`}
-                subtitle={isId ? 'Aerosol utama asap' : 'Primary fire aerosol'}
-                isWide={isWide}
-              />
-              <PollutantItem
-                title={isId ? 'PM10 (Kasar)' : 'PM10 (Coarse)'}
-                value={`${(airQuality.pm10 ?? 22.4).toFixed(1)} µg/m³`}
-                subtitle={isId ? 'Partikel debu & abu' : 'Dust & ash particulates'}
-                isWide={isWide}
-              />
-              <PollutantItem
-                title="NO₂ (Nitrogen)"
-                value={`${(airQuality.no2 ?? 8.2).toFixed(1)} µg/m³`}
-                subtitle={isId ? 'Hasil pembakaran' : 'Combustion byproduct'}
-                isWide={isWide}
-              />
-              <PollutantItem
-                title={isId ? 'CO (Karbon Monoksida)' : 'CO (Carbon Monoxide)'}
-                value={`${(airQuality.co ?? 280).toFixed(0)} µg/m³`}
-                subtitle={isId ? 'Pembakaran tak sempurna' : 'Incomplete burning'}
-                isWide={isWide}
-              />
-              <PollutantItem
-                title={isId ? 'O₃ (Ozon)' : 'O₃ (Ozone)'}
-                value={`${(airQuality.o3 ?? 41.5).toFixed(1)} µg/m³`}
-                subtitle={isId ? 'Oksidan fotokimia' : 'Photochemical oxidant'}
-                isWide={isWide}
-              />
-              <PollutantItem
-                title={isId ? 'SO₂ (Sulfur)' : 'SO₂ (Sulphur)'}
-                value={`${(airQuality.so2 ?? 3.1).toFixed(1)} µg/m³`}
-                subtitle={isId ? 'Sulfur gambut & mineral' : 'Mineral & peat sulfur'}
-                isWide={isWide}
-              />
-            </View>
-
-            <View style={styles.gap16} />
-
-            {/* Health & Safety Recommendations */}
-            <Text style={styles.sectionUpper}>{strings.aqiSafetyActionsUpper}</Text>
-            <View style={{ height: 10 }} />
-            {recommendations.map((rec) => {
-              const pColor = getRecommendationPriorityColor(rec.priority);
-              return (
-                <EditorialCard key={rec.id} padding={14} style={styles.recCardGap}>
-                  <View style={styles.recRow}>
-                    <Ionicons
-                      name={rec.iconName as React.ComponentProps<typeof Ionicons>['name']}
-                      size={20}
-                      color={pColor}
-                      style={{ marginRight: 12, marginTop: 2 }}
-                    />
-                    <View style={{ flex: 1 }}>
-                      <View style={styles.rowBetween}>
-                        <Text style={styles.recTitle}>{rec.title}</Text>
-                        <StatusBadge
-                          label={getRecommendationPriorityLabel(rec.priority, isId)}
-                          color={pColor}
-                        />
-                      </View>
-                      <Text style={[AppTypography.bodySmall, styles.recDesc]}>
-                        {rec.description}
-                      </Text>
-                    </View>
-                  </View>
-                </EditorialCard>
-              );
-            })}
-
-            <View style={styles.gap16} />
-
-            {/* Scientific Modeling Transparency Card */}
-            <View style={styles.transparencyCard}>
-              <View style={styles.transparencyHeader}>
-                <Ionicons name="radio-outline" size={16} color={AppColors.primaryForest} />
-                <Text style={[AppTypography.badgeLabel, styles.transparencyTitle]}>
-                  {strings.aqiTransparencyUpper}
-                </Text>
-              </View>
-              <Text style={styles.transparencyBody}>{strings.airQualityDisclaimer}</Text>
-            </View>
-
-            <View style={{ height: 24 }} />
+            <StatusBadge
+              label={getAqiCategoryLabel(airQuality.usAqi, isId)}
+              color={aqiColor}
+            />
           </View>
-        </ScrollView>
-      ) : null}
+
+          {/* Dual Gauges Hero Card */}
+          <EditorialCard padding={18}>
+            <View style={styles.gaugesRow}>
+              <RadialArcGauge
+                title="US EPA AQI"
+                topRightTag="Max 300"
+                valueText={String(airQuality.usAqi)}
+                unitText={getAqiCategoryLabel(airQuality.usAqi, isId)}
+                progress={Math.min(1, airQuality.usAqi / 300)}
+                accentColor={aqiColor}
+                size={122}
+              />
+              <LiquidCircleGauge
+                title="PM2.5"
+                topRightTag={
+                  airQuality.europeanAqi !== undefined
+                    ? `EAQI ${airQuality.europeanAqi}`
+                    : 'ECMWF'
+                }
+                valueText={airQuality.pm2_5.toFixed(1)}
+                unitText="µg/m³"
+                fillRatio={Math.min(0.95, airQuality.pm2_5 / 90)}
+                fillColor={pm25Status.color}
+                size={122}
+              />
+            </View>
+
+            <View
+              style={[
+                styles.adviceCallout,
+                {
+                  backgroundColor: withAlpha(aqiColor, 0.09),
+                  borderColor: withAlpha(aqiColor, 0.25),
+                },
+              ]}
+            >
+              <Ionicons name="information-circle-outline" size={16} color={aqiColor} />
+              <Text style={styles.adviceText}>
+                {getAqiShortHealthAdvice(airQuality.usAqi, isId)}
+              </Text>
+            </View>
+          </EditorialCard>
+
+          {airQuality.hourlyForecast.length > 0 && (
+            <>
+              <View style={styles.gap16} />
+              <EditorialCard padding={18}>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.cardHeading}>
+                    {isId ? 'Tren Dispersi AQI Per Jam' : 'Hourly AQI Dispersion Trend'}
+                  </Text>
+                  <Text style={AppTypography.bodySmall}>{strings.aqiNext16Hours}</Text>
+                </View>
+                <View style={{ height: 14 }} />
+                <AqiTrendChart points={airQuality.hourlyForecast} />
+              </EditorialCard>
+            </>
+          )}
+
+          <View style={styles.gap16} />
+
+          {/* Haulix Cargo-Style Pollutant Slots */}
+          <EditorialCard padding={18}>
+            <Text style={styles.cardHeading}>
+              {isId ? 'Matriks Konsentrasi Polutan' : 'Pollutant Concentration Matrix'}
+            </Text>
+            <View style={{ height: 12 }} />
+            <View style={styles.grid}>
+              <PollutantSlot
+                code="PM2.5"
+                title={isId ? 'Partikulat Halus' : 'Fine Aerosol'}
+                value={`${airQuality.pm2_5.toFixed(1)} µg/m³`}
+                status={pm25Status.label}
+                color={pm25Status.color}
+                isWide={isWide}
+              />
+              <PollutantSlot
+                code="PM10"
+                title={isId ? 'Partikulat Kasar' : 'Coarse Dust'}
+                value={`${(airQuality.pm10 ?? 22.4).toFixed(1)} µg/m³`}
+                status={(airQuality.pm10 ?? 22) > 75 ? 'High' : 'Normal'}
+                color={(airQuality.pm10 ?? 22) > 75 ? AppColors.amberGold : AppColors.signalLime}
+                isWide={isWide}
+              />
+              <PollutantSlot
+                code="NO₂"
+                title={isId ? 'Nitrogen Dioksida' : 'Nitrogen Dioxide'}
+                value={`${(airQuality.no2 ?? 8.2).toFixed(1)} µg/m³`}
+                status="Normal"
+                color={AppColors.signalLime}
+                isWide={isWide}
+              />
+              <PollutantSlot
+                code="CO"
+                title={isId ? 'Karbon Monoksida' : 'Carbon Monoxide'}
+                value={`${(airQuality.co ?? 280).toFixed(0)} µg/m³`}
+                status="Normal"
+                color={AppColors.signalLime}
+                isWide={isWide}
+              />
+              <PollutantSlot
+                code="O₃"
+                title={isId ? 'Ozon Permukaan' : 'Surface Ozone'}
+                value={`${(airQuality.o3 ?? 41.5).toFixed(1)} µg/m³`}
+                status={(airQuality.o3 ?? 41) > 100 ? 'High' : 'Normal'}
+                color={(airQuality.o3 ?? 41) > 100 ? AppColors.amberGold : AppColors.signalLime}
+                isWide={isWide}
+              />
+              <PollutantSlot
+                code="SO₂"
+                title={isId ? 'Sulfur Dioksida' : 'Sulphur Dioxide'}
+                value={`${(airQuality.so2 ?? 3.1).toFixed(1)} µg/m³`}
+                status="Normal"
+                color={AppColors.signalLime}
+                isWide={isWide}
+              />
+            </View>
+          </EditorialCard>
+
+          <View style={styles.gap16} />
+
+          {/* Safety Actions */}
+          <EditorialCard padding={18}>
+            <Text style={styles.cardHeading}>
+              {isId ? 'Rekomendasi Tindakan Kesehatan' : 'Actionable Health Guidance'}
+            </Text>
+            <View style={{ height: 12 }} />
+            <View style={{ gap: 10 }}>
+              {recommendations.map((rec) => {
+                const pColor = getRecommendationPriorityColor(rec.priority);
+                return (
+                  <View key={rec.id} style={styles.recTile}>
+                    <View style={styles.rowBetween}>
+                      <Text style={styles.recTitle}>{rec.title}</Text>
+                      <StatusBadge
+                        label={getRecommendationPriorityLabel(rec.priority, isId)}
+                        color={pColor}
+                        showDot={false}
+                      />
+                    </View>
+                    <Text style={[AppTypography.bodySmall, styles.recDesc]}>
+                      {rec.description}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          </EditorialCard>
+
+          <View style={styles.gap16} />
+          <Text style={styles.disclaimerFoot}>{strings.airQualityDisclaimer}</Text>
+          <View style={{ height: 24 }} />
+        </View>
+      </ScrollView>
     </View>
   );
 };
 
-const PollutantItem: React.FC<{
+const PollutantSlot: React.FC<{
+  code: string;
   title: string;
   value: string;
-  subtitle: string;
+  status: string;
+  color: string;
   isWide?: boolean;
-}> = ({ title, value, subtitle, isWide }) => (
-  <EditorialCard padding={12} style={isWide ? styles.gridItemWide : styles.gridItem}>
-    <Text style={styles.pollutantTitle}>{title}</Text>
-    <Text style={styles.pollutantValue}>{value}</Text>
-    <Text style={styles.pollutantSub} numberOfLines={1}>
-      {subtitle}
+}> = ({ code, title, value, status, color, isWide }) => (
+  <View style={[styles.slotCard, isWide && styles.slotCardWide]}>
+    <View style={styles.rowBetween}>
+      <Text style={styles.slotCode}>{code}</Text>
+      <View style={[styles.slotBadge, { backgroundColor: withAlpha(color, 0.14) }]}>
+        <Text style={[styles.slotBadgeText, { color }]}>{status}</Text>
+      </View>
+    </View>
+    <Text style={styles.slotValue}>{value}</Text>
+    <Text style={styles.slotTitle} numberOfLines={1}>
+      {title}
     </Text>
-  </EditorialCard>
+  </View>
 );
 
 const styles = StyleSheet.create({
@@ -252,40 +280,55 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: AppColors.bgPrimary,
   },
+  center: {
+    flex: 1,
+    backgroundColor: AppColors.bgPrimary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
+  },
   containerMax: {
     width: '100%',
     maxWidth: 1080,
     alignSelf: 'center',
   },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 20,
-  },
   scrollContent: {
     padding: 16,
   },
-  gap16: {
-    height: 16,
-  },
-  standardCard: {
+  pageHeader: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: AppColors.surfaceCard,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    gap: 8,
+    gap: 12,
+    marginBottom: 16,
   },
-  standardText: {
-    flex: 1,
-    fontSize: 11.5,
-    fontWeight: '600',
+  pageSub: {
+    marginTop: 3,
+    fontSize: 12,
     color: AppColors.secondaryText,
     fontVariant: ['tabular-nums'],
+  },
+  gaugesRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  adviceCallout: {
+    marginTop: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 12,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  adviceText: {
+    flex: 1,
+    fontSize: 12.5,
+    color: AppColors.primaryText,
+    lineHeight: 18,
+  },
+  gap16: {
+    height: 16,
   },
   rowBetween: {
     flexDirection: 'row',
@@ -293,56 +336,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  sectionUpper: {
-    fontSize: 10.5,
+  cardHeading: {
+    fontSize: 15,
     fontWeight: '700',
-    letterSpacing: 1.2,
-    color: AppColors.secondaryText,
-  },
-  heroScoreRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 14,
-  },
-  heroScore: {
-    fontSize: 54,
-    fontWeight: '800',
     color: AppColors.primaryText,
-    letterSpacing: -1.5,
-    fontVariant: ['tabular-nums'],
-  },
-  heroMeta: {
-    marginLeft: 16,
-    gap: 2,
-  },
-  indexSub: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: AppColors.skyCyan,
-    fontVariant: ['tabular-nums'],
-  },
-  tabularText: {
-    fontVariant: ['tabular-nums'],
-  },
-  divider: {
-    height: 1,
-    backgroundColor: AppColors.hairlineBorder,
-    marginVertical: 14,
-  },
-  aqiScaleRow: {
-    flexDirection: 'row',
-    gap: 4,
-    marginBottom: 12,
-  },
-  aqiScaleSeg: {
-    flex: 1,
-    height: 4,
-    borderRadius: 2,
-  },
-  adviceText: {
-    fontSize: 13.5,
-    color: AppColors.primaryText,
-    lineHeight: 20,
   },
   grid: {
     flexDirection: 'row',
@@ -350,36 +347,49 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     rowGap: 10,
   },
-  gridItem: {
-    width: '48.5%',
+  slotCard: {
+    width: '48.6%',
+    backgroundColor: AppColors.surfaceElevated,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: AppColors.hairlineBorder,
+    padding: 12,
   },
-  gridItemWide: {
+  slotCardWide: {
     width: '32%',
   },
-  pollutantTitle: {
-    fontSize: 10.5,
+  slotCode: {
+    fontSize: 11,
     fontWeight: '700',
-    letterSpacing: 0.6,
     color: AppColors.secondaryText,
   },
-  pollutantValue: {
-    marginTop: 4,
-    fontSize: 16,
+  slotBadge: {
+    borderRadius: 999,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  slotBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '700',
+  },
+  slotValue: {
+    marginTop: 8,
+    fontSize: 17,
     fontWeight: '700',
     color: AppColors.primaryText,
     fontVariant: ['tabular-nums'],
   },
-  pollutantSub: {
+  slotTitle: {
     marginTop: 2,
-    fontSize: 10,
+    fontSize: 11,
     color: AppColors.tertiaryText,
   },
-  recCardGap: {
-    marginBottom: 8,
-  },
-  recRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
+  recTile: {
+    backgroundColor: AppColors.surfaceElevated,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: AppColors.hairlineBorder,
+    padding: 13,
   },
   recTitle: {
     flex: 1,
@@ -389,28 +399,12 @@ const styles = StyleSheet.create({
   },
   recDesc: {
     marginTop: 4,
+    lineHeight: 17,
+  },
+  disclaimerFoot: {
+    fontSize: 11,
+    color: AppColors.tertiaryText,
     lineHeight: 16,
-  },
-  transparencyCard: {
-    backgroundColor: AppColors.surfaceCard,
-    borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
-    borderRadius: 12,
-    padding: 14,
-  },
-  transparencyHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 6,
-  },
-  transparencyTitle: {
-    color: AppColors.skyCyan,
-    fontSize: 10,
-  },
-  transparencyBody: {
-    fontSize: 11.5,
-    color: AppColors.secondaryText,
-    lineHeight: 16,
+    paddingHorizontal: 4,
   },
 });
