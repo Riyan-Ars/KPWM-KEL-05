@@ -76,8 +76,8 @@ export const MapScreen: React.FC = () => {
   const [selectedHotspot, setSelectedHotspot] = useState<HotspotModel | null>(null);
   const [selectedAqiPoint, setSelectedAqiPoint] = useState<RegionalAqiPoint | null>(null);
   const [mapCommand, setMapCommand] = useState<MapCommand | null>(null);
-  const [regionalPoints, setRegionalPoints] =
-    useState<readonly RegionalAqiPoint[]>(REGIONAL_AQI_POINTS);
+  // Hanya titik dengan data nyata yang ditampilkan; tidak ada nilai AQI cadangan.
+  const [regionalPoints, setRegionalPoints] = useState<readonly RegionalAqiPoint[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -93,11 +93,13 @@ export const MapScreen: React.FC = () => {
               cat: getAqiCategoryLabel(aq.usAqi, isId),
             };
           } catch {
-            return pt;
+            return null;
           }
         }),
       );
-      if (active) setRegionalPoints(live);
+      if (active) {
+        setRegionalPoints(live.filter((p): p is RegionalAqiPoint => p !== null));
+      }
     })();
     return () => {
       active = false;
@@ -109,9 +111,9 @@ export const MapScreen: React.FC = () => {
       all: hotspots.length,
       high: hotspots.filter((h) => h.confidence === 'high').length,
       medium: hotspots.filter((h) => h.confidence === 'nominal').length,
-      within50: hotspots.filter((h) => (h.distanceKm ?? 9999) <= 50).length,
+      withinRadius: hotspots.filter((h) => (h.distanceKm ?? 9999) <= alertRadiusKm).length,
     }),
-    [hotspots],
+    [hotspots, alertRadiusKm],
   );
 
   const filteredHotspots = useMemo(() => {
@@ -124,10 +126,10 @@ export const MapScreen: React.FC = () => {
         case 'mediumConfidence':
           return h.confidence === 'nominal';
         case 'within50km':
-          return (h.distanceKm ?? 999) <= 50.0;
+          return (h.distanceKm ?? 9999) <= alertRadiusKm;
       }
     });
-  }, [hotspots, filter]);
+  }, [hotspots, filter, alertRadiusKm]);
 
   const sendCamera = (lat: number, lon: number, zoom: number) => {
     setMapCommand({ id: Date.now(), lat, lon, zoom });
@@ -146,8 +148,8 @@ export const MapScreen: React.FC = () => {
             [
               [strings.mapFilterAll, counts.all, 'all'],
               [strings.mapFilterHighConf, counts.high, 'highConfidenceOnly'],
-              [isId ? 'Sedang' : 'Nominal', counts.medium, 'mediumConfidence'],
-              ['50 km', counts.within50, 'within50km'],
+              [isId ? 'Sedang' : 'Medium', counts.medium, 'mediumConfidence'],
+              [`${Math.round(alertRadiusKm)} km`, counts.withinRadius, 'within50km'],
             ] as const
           ).map(([label, count, mode]) => {
             const active = filter === mode;
@@ -221,17 +223,17 @@ export const MapScreen: React.FC = () => {
           }}
         />
 
-        {/* Floating Top-Right Wind Compass Rose (signature Haulix widget) */}
-        <View style={styles.compassFloating} pointerEvents="none">
-          <CompassRoseDial
-            degrees={weather?.windDirection ?? 315}
-            directionLabel={
-              weather ? getWindDirectionLabel(weather.windDirection, isId) : 'NW'
-            }
-            subLabel={weather ? `${weather.windSpeed.toFixed(0)} km/h` : undefined}
-            size={isDesktopHud ? 82 : 68}
-          />
-        </View>
+        {/* Kompas angin: hanya tampil bila data angin nyata tersedia */}
+        {weather && (
+          <View style={styles.compassFloating} pointerEvents="none">
+            <CompassRoseDial
+              degrees={weather.windDirection}
+              directionLabel={getWindDirectionLabel(weather.windDirection, isId)}
+              subLabel={`${weather.windSpeed.toFixed(0)} km/${isId ? 'jam' : 'h'}`}
+              size={isDesktopHud ? 82 : 68}
+            />
+          </View>
+        )}
 
         {/* Floating Vertical Map Tool Stack (Bottom-Right) */}
         {(!selectedHotspot && !selectedAqiPoint) || isDesktopHud ? (
@@ -269,7 +271,7 @@ export const MapScreen: React.FC = () => {
               <View style={[styles.legendDot, { backgroundColor: AppColors.hotspotHigh }]} />
               <Text style={styles.legendText}>{isId ? 'Tinggi' : 'High'}</Text>
               <View style={[styles.legendDot, { backgroundColor: AppColors.hotspotNominal }]} />
-              <Text style={styles.legendText}>{isId ? 'Sedang' : 'Nominal'}</Text>
+              <Text style={styles.legendText}>{isId ? 'Sedang' : 'Medium'}</Text>
               <View style={[styles.legendDot, { backgroundColor: AppColors.hotspotLow }]} />
               <Text style={styles.legendText}>{isId ? 'Rendah' : 'Low'}</Text>
             </View>
