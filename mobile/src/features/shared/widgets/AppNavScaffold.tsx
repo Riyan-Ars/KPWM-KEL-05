@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -53,9 +53,52 @@ export const AppNavScaffold: React.FC = () => {
   const isWideDesktop = width >= 1060;
   const [locationModalVisible, setLocationModalVisible] = useState(false);
   const [mobileBarWidth, setMobileBarWidth] = useState(width);
+  // Controls exact millisecond when dark ink applies to active icon (synced with white pill)
+  const [visualInkTab, setVisualInkTab] = useState<NavTabIndex | null>(currentTab);
 
-  // Sliding navbar active pill indicator
-  const navAnim = useRef(new Animated.Value(currentTab)).current;
+  const prevTabRef = useRef<NavTabIndex>(currentTab);
+  const inkTimerClearRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inkTimerApplyRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const ejectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Vortex Suction & Eject navbar animation values
+  const fromIndexAnim = useRef(new Animated.Value(currentTab)).current;
+  const toIndexAnim = useRef(new Animated.Value(currentTab)).current;
+  const coreIndexAnim = useRef(new Animated.Value(currentTab)).current;
+
+  // Phase 1: Old button suction ("disedot masuk ke tombol")
+  const suckScaleX = useRef(new Animated.Value(0)).current;
+  const suckScaleY = useRef(new Animated.Value(0)).current;
+  const suckOpacity = useRef(new Animated.Value(0)).current;
+  const suckPull = useRef(new Animated.Value(0)).current;
+
+  // Phase 2: Liquid droplet core traveling into target button
+  const coreOpacity = useRef(new Animated.Value(0)).current;
+  const coreStretch = useRef(new Animated.Value(0)).current;
+
+  // Phase 3: New clicked button ejection ("dikeluarkan dari tombol")
+  const ejectScaleX = useRef(new Animated.Value(1)).current;
+  const ejectScaleY = useRef(new Animated.Value(1)).current;
+  const ejectOpacity = useRef(new Animated.Value(1)).current;
+  const haloScale = useRef(new Animated.Value(0.4)).current;
+  const haloOpacity = useRef(new Animated.Value(0)).current;
+
+  // Per-tab icon reactive gulp & pop
+  const iconScales = useRef([
+    new Animated.Value(1),
+    new Animated.Value(1),
+    new Animated.Value(1),
+    new Animated.Value(1),
+    new Animated.Value(1),
+  ]).current;
+  const iconHops = useRef([
+    new Animated.Value(0),
+    new Animated.Value(0),
+    new Animated.Value(0),
+    new Animated.Value(0),
+    new Animated.Value(0),
+  ]).current;
+
   // Screen entrance crossfade + subtle vertical glide
   const screenOpacity = useRef(new Animated.Value(1)).current;
   const screenTranslateY = useRef(new Animated.Value(0)).current;
@@ -63,17 +106,312 @@ export const AppNavScaffold: React.FC = () => {
   // Refresh icon spin
   const refreshSpin = useRef(new Animated.Value(0)).current;
 
-  useEffect(() => {
-    // 1. Glide active pill with spring physics
-    Animated.spring(navAnim, {
-      toValue: currentTab,
-      damping: 19,
-      stiffness: 210,
-      mass: 0.85,
-      useNativeDriver: USE_NATIVE_DRIVER,
-    }).start();
+  const clearNavTimers = useCallback(() => {
+    if (inkTimerClearRef.current) clearTimeout(inkTimerClearRef.current);
+    if (inkTimerApplyRef.current) clearTimeout(inkTimerApplyRef.current);
+    if (ejectTimerRef.current) clearTimeout(ejectTimerRef.current);
+  }, []);
 
-    // 2. Smooth screen entrance choreography
+  const triggerEjectBurst = useCallback(
+    (targetIdx: NavTabIndex) => {
+      setVisualInkTab(targetIdx);
+      ejectOpacity.setValue(1);
+      ejectScaleX.setValue(0.12);
+      ejectScaleY.setValue(0.16);
+      haloOpacity.setValue(0.78);
+      haloScale.setValue(0.34);
+
+      // Asymmetric liquid spring pop-out + radial pressure halo + icon pop
+      Animated.parallel([
+        Animated.spring(ejectScaleX, {
+          toValue: 1,
+          damping: 10,
+          stiffness: 285,
+          mass: 0.68,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.spring(ejectScaleY, {
+          toValue: 1,
+          damping: 11,
+          stiffness: 335,
+          mass: 0.62,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.timing(haloScale, {
+          toValue: 1.48,
+          duration: 340,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.timing(haloOpacity, {
+          toValue: 0,
+          duration: 340,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.spring(iconScales[targetIdx], {
+          toValue: 1,
+          velocity: 3.4,
+          damping: 9,
+          stiffness: 310,
+          mass: 0.58,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.sequence([
+          Animated.timing(iconHops[targetIdx], {
+            toValue: -3,
+            duration: 95,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+          Animated.spring(iconHops[targetIdx], {
+            toValue: 0,
+            damping: 10,
+            stiffness: 280,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+        ]),
+      ]).start();
+    },
+    [ejectOpacity, ejectScaleX, ejectScaleY, haloOpacity, haloScale, iconHops, iconScales],
+  );
+
+  const triggerNavVortex = useCallback(
+    (fromIdx: NavTabIndex, toIdx: NavTabIndex) => {
+      clearNavTimers();
+      suckScaleX.stopAnimation();
+      suckScaleY.stopAnimation();
+      suckOpacity.stopAnimation();
+      suckPull.stopAnimation();
+      coreIndexAnim.stopAnimation();
+      coreOpacity.stopAnimation();
+      coreStretch.stopAnimation();
+      ejectScaleX.stopAnimation();
+      ejectScaleY.stopAnimation();
+      haloScale.stopAnimation();
+      haloOpacity.stopAnimation();
+
+      // Ensure all non-participating tab icons sit cleanly at rest
+      for (let i = 0; i < 5; i++) {
+        if (i !== fromIdx && i !== toIdx) {
+          iconScales[i].stopAnimation();
+          iconHops[i].stopAnimation();
+          iconScales[i].setValue(1);
+          iconHops[i].setValue(0);
+        }
+      }
+      iconHops[fromIdx].stopAnimation();
+      iconHops[fromIdx].setValue(0);
+      // Same button tapped -> playful quick suck-in & eject-out pulse
+      if (fromIdx === toIdx) {
+        toIndexAnim.setValue(toIdx);
+        suckOpacity.setValue(0);
+        coreOpacity.setValue(0);
+        Animated.parallel([
+          Animated.timing(ejectScaleX, {
+            toValue: 0.16,
+            duration: 115,
+            easing: Easing.in(Easing.back(1.5)),
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+          Animated.timing(ejectScaleY, {
+            toValue: 0.18,
+            duration: 115,
+            easing: Easing.in(Easing.back(1.5)),
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+          Animated.timing(iconScales[toIdx], {
+            toValue: 0.82,
+            duration: 110,
+            easing: Easing.in(Easing.quad),
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+        ]).start();
+
+        inkTimerClearRef.current = setTimeout(() => setVisualInkTab(null), 70);
+        ejectTimerRef.current = setTimeout(() => triggerEjectBurst(toIdx), 120);
+        return;
+      }
+
+      const dir = toIdx > fromIdx ? 1 : -1;
+
+      // Setup Stage 1 (Suction at old button) & Stage 3 (Hidden inside new button)
+      fromIndexAnim.setValue(fromIdx);
+      toIndexAnim.setValue(toIdx);
+      coreIndexAnim.setValue(fromIdx);
+
+      suckOpacity.setValue(1);
+      suckScaleX.setValue(1);
+      suckScaleY.setValue(1);
+      suckPull.setValue(0);
+
+      ejectOpacity.setValue(0);
+      ejectScaleX.setValue(0.12);
+      ejectScaleY.setValue(0.16);
+      haloOpacity.setValue(0);
+      coreOpacity.setValue(0);
+      coreStretch.setValue(0);
+
+      setVisualInkTab(fromIdx);
+
+      // Stage 1: Vacuum implosion into old button pinhole ("disedot")
+      Animated.parallel([
+        Animated.timing(suckScaleX, {
+          toValue: 0.05,
+          duration: 150,
+          easing: Easing.in(Easing.back(1.65)),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.timing(suckScaleY, {
+          toValue: 0.07,
+          duration: 150,
+          easing: Easing.in(Easing.back(1.55)),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.timing(suckPull, {
+          toValue: dir * 9,
+          duration: 150,
+          easing: Easing.in(Easing.cubic),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.sequence([
+          Animated.delay(95),
+          Animated.timing(suckOpacity, {
+            toValue: 0,
+            duration: 55,
+            easing: Easing.in(Easing.quad),
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+        ]),
+        // Old icon gulps inward as it swallows the pill
+        Animated.sequence([
+          Animated.timing(iconScales[fromIdx], {
+            toValue: 0.78,
+            duration: 85,
+            easing: Easing.out(Easing.quad),
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+          Animated.spring(iconScales[fromIdx], {
+            toValue: 1,
+            damping: 12,
+            stiffness: 260,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+        ]),
+        // New icon compresses slightly as it absorbs incoming energy
+        Animated.timing(iconScales[toIdx], {
+          toValue: 0.8,
+          duration: 130,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.timing(iconHops[toIdx], {
+          toValue: 2,
+          duration: 130,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+      ]).start();
+
+      // Stage 2: Concentrated liquid core zips into target button pinhole
+      Animated.sequence([
+        Animated.delay(45),
+        Animated.parallel([
+          Animated.sequence([
+            Animated.timing(coreOpacity, {
+              toValue: 0.95,
+              duration: 25,
+              useNativeDriver: USE_NATIVE_DRIVER,
+            }),
+            Animated.delay(65),
+            Animated.timing(coreOpacity, {
+              toValue: 0,
+              duration: 30,
+              useNativeDriver: USE_NATIVE_DRIVER,
+            }),
+          ]),
+          Animated.timing(coreIndexAnim, {
+            toValue: toIdx,
+            duration: 115,
+            easing: Easing.inOut(Easing.cubic),
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+          Animated.sequence([
+            Animated.timing(coreStretch, {
+              toValue: 1,
+              duration: 55,
+              easing: Easing.out(Easing.quad),
+              useNativeDriver: USE_NATIVE_DRIVER,
+            }),
+            Animated.timing(coreStretch, {
+              toValue: 0,
+              duration: 60,
+              easing: Easing.in(Easing.quad),
+              useNativeDriver: USE_NATIVE_DRIVER,
+            }),
+          ]),
+        ]),
+      ]).start();
+
+      // Release dark ink on old tab once pill shrinks past halfway
+      inkTimerClearRef.current = setTimeout(() => {
+        setVisualInkTab(null);
+      }, 70);
+
+      // Stage 3: Erupt / eject pill out from the clicked button ("dikeluarkan")
+      ejectTimerRef.current = setTimeout(() => {
+        triggerEjectBurst(toIdx);
+      }, 140);
+    },
+    [
+      clearNavTimers,
+      coreIndexAnim,
+      coreOpacity,
+      coreStretch,
+      ejectOpacity,
+      ejectScaleX,
+      ejectScaleY,
+      fromIndexAnim,
+      haloOpacity,
+      haloScale,
+      iconHops,
+      iconScales,
+      suckOpacity,
+      suckPull,
+      suckScaleX,
+      suckScaleY,
+      toIndexAnim,
+      triggerEjectBurst,
+    ],
+  );
+
+  const handleNavPress = useCallback(
+    (nextTab: NavTabIndex) => {
+      if (nextTab === currentTab) {
+        triggerNavVortex(currentTab, currentTab);
+        return;
+      }
+      const prev = prevTabRef.current;
+      prevTabRef.current = nextTab;
+      triggerNavVortex(prev, nextTab);
+      setCurrentTab(nextTab);
+    },
+    [currentTab, setCurrentTab, triggerNavVortex],
+  );
+
+  useEffect(() => {
+    return () => clearNavTimers();
+  }, [clearNavTimers]);
+
+  useEffect(() => {
+    // Catch programmatic tab transitions (e.g. from Home/Alerts/KPI Ribbon)
+    if (prevTabRef.current !== currentTab) {
+      const prev = prevTabRef.current;
+      prevTabRef.current = currentTab;
+      triggerNavVortex(prev, currentTab);
+    }
+
+    // Smooth screen entrance choreography
     screenOpacity.setValue(0.25);
     screenTranslateY.setValue(10);
     screenScale.setValue(0.988);
@@ -98,7 +436,7 @@ export const AppNavScaffold: React.FC = () => {
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
     ]).start();
-  }, [currentTab, navAnim, screenOpacity, screenScale, screenTranslateY]);
+  }, [currentTab, screenOpacity, screenScale, screenTranslateY, triggerNavVortex]);
 
   const handleRefreshPress = () => {
     refreshSpin.setValue(0);
@@ -213,47 +551,132 @@ export const AppNavScaffold: React.FC = () => {
     );
   };
 
+  const coreScaleMain = coreStretch.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.65, 2.35],
+  });
+  const coreScaleCross = coreStretch.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.85, 0.52],
+  });
+
   if (isDesktop) {
-    const railIndicatorY = navAnim.interpolate({
+    const railSteps = [0, RAIL_STRIDE, RAIL_STRIDE * 2, RAIL_STRIDE * 3, RAIL_STRIDE * 4];
+    const railFromY = Animated.add(
+      fromIndexAnim.interpolate({
+        inputRange: [0, 1, 2, 3, 4],
+        outputRange: railSteps,
+      }),
+      suckPull,
+    );
+    const railToY = toIndexAnim.interpolate({
       inputRange: [0, 1, 2, 3, 4],
-      outputRange: [0, RAIL_STRIDE, RAIL_STRIDE * 2, RAIL_STRIDE * 3, RAIL_STRIDE * 4],
+      outputRange: railSteps,
+    });
+    const railCoreY = coreIndexAnim.interpolate({
+      inputRange: [0, 1, 2, 3, 4],
+      outputRange: railSteps,
     });
 
     return (
       <SafeAreaView style={styles.desktopRoot} edges={['top', 'bottom', 'left', 'right']}>
-        {/* Slim Haulix Icon Rail with Sliding White Pill */}
+        {/* Slim Haulix Icon Rail with Vortex Suction & Liquid Eject Pill */}
         <View style={styles.slimRail}>
           <TactileIconButton
             style={styles.railLogoWrap}
-            onPress={() => setCurrentTab(0)}
+            onPress={() => handleNavPress(0)}
           >
             <Image source={LOGO_SOURCE} style={styles.railLogo} resizeMode="contain" />
           </TactileIconButton>
 
           <View style={styles.railTrack}>
-            {/* Sliding Active White Circle */}
+            {/* Stage 1: Old Button Suction Implosion Pill */}
             <Animated.View
               pointerEvents="none"
               style={[
                 styles.railSlidingPill,
-                { transform: [{ translateY: railIndicatorY }] },
+                {
+                  opacity: suckOpacity,
+                  transform: [
+                    { translateY: railFromY },
+                    { scaleX: suckScaleX },
+                    { scaleY: suckScaleY },
+                  ],
+                },
+              ]}
+            />
+
+            {/* Stage 2: Traveling Liquid Core Stream */}
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.railCoreDroplet,
+                {
+                  opacity: coreOpacity,
+                  transform: [
+                    { translateY: railCoreY },
+                    { scaleY: coreScaleMain },
+                    { scaleX: coreScaleCross },
+                  ],
+                },
+              ]}
+            />
+
+            {/* Stage 3a: Target Button Ejection Shockwave Halo */}
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.railHaloRing,
+                {
+                  opacity: haloOpacity,
+                  transform: [{ translateY: railToY }, { scale: haloScale }],
+                },
+              ]}
+            />
+
+            {/* Stage 3b: Target Button Ejected Active White Circle */}
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.railSlidingPill,
+                {
+                  opacity: ejectOpacity,
+                  transform: [
+                    { translateY: railToY },
+                    { scaleX: ejectScaleX },
+                    { scaleY: ejectScaleY },
+                  ],
+                },
               ]}
             />
 
             {navItems.map((item) => {
               const selected = currentTab === item.index;
+              const hasWhiteBg = visualInkTab === item.index;
+              const iconColor = hasWhiteBg
+                ? AppColors.inkDark
+                : selected
+                  ? AppColors.pureWhite
+                  : INACTIVE_ICON;
+
               return (
                 <TactileIconButton
                   key={item.index}
                   style={styles.railBtn}
-                  onPress={() => setCurrentTab(item.index)}
+                  onPress={() => handleNavPress(item.index)}
                   accessibilityLabel={item.label}
                 >
-                  <Ionicons
-                    name={selected ? item.activeIcon : item.icon}
-                    size={19}
-                    color={selected ? AppColors.inkDark : INACTIVE_ICON}
-                  />
+                  <Animated.View
+                    style={{
+                      transform: [{ scale: iconScales[item.index] }],
+                    }}
+                  >
+                    <Ionicons
+                      name={selected ? item.activeIcon : item.icon}
+                      size={19}
+                      color={iconColor}
+                    />
+                  </Animated.View>
                   {item.badge !== undefined && item.badge > 0 && (
                     <View style={styles.railBadge}>
                       <Text style={styles.badgeText}>{item.badge}</Text>
@@ -354,21 +777,42 @@ export const AppNavScaffold: React.FC = () => {
     );
   }
 
-  // Mobile Layout (< 768px) with Horizontal Sliding Pill Indicator
+  // Mobile Layout (< 768px) with Vortex Suction & Liquid Eject Pill Indicator
   const horizontalPad = 8;
   const innerBarWidth = Math.max(200, mobileBarWidth - horizontalPad * 2);
   const slotWidth = innerBarWidth / 5;
   const pillWidth = 48;
   const baseLeft = horizontalPad + (slotWidth - pillWidth) / 2;
-  const mobileIndicatorX = navAnim.interpolate({
+  const mobileSteps = [
+    baseLeft,
+    baseLeft + slotWidth,
+    baseLeft + slotWidth * 2,
+    baseLeft + slotWidth * 3,
+    baseLeft + slotWidth * 4,
+  ];
+  const coreBaseLeft = baseLeft + (pillWidth - 10) / 2;
+  const mobileCoreSteps = [
+    coreBaseLeft,
+    coreBaseLeft + slotWidth,
+    coreBaseLeft + slotWidth * 2,
+    coreBaseLeft + slotWidth * 3,
+    coreBaseLeft + slotWidth * 4,
+  ];
+
+  const mobileFromX = Animated.add(
+    fromIndexAnim.interpolate({
+      inputRange: [0, 1, 2, 3, 4],
+      outputRange: mobileSteps,
+    }),
+    suckPull,
+  );
+  const mobileToX = toIndexAnim.interpolate({
     inputRange: [0, 1, 2, 3, 4],
-    outputRange: [
-      baseLeft,
-      baseLeft + slotWidth,
-      baseLeft + slotWidth * 2,
-      baseLeft + slotWidth * 3,
-      baseLeft + slotWidth * 4,
-    ],
+    outputRange: mobileSteps,
+  });
+  const mobileCoreX = coreIndexAnim.interpolate({
+    inputRange: [0, 1, 2, 3, 4],
+    outputRange: mobileCoreSteps,
   });
 
   const onMobileBarLayout = (e: LayoutChangeEvent) => {
@@ -478,38 +922,110 @@ export const AppNavScaffold: React.FC = () => {
 
       <SafeAreaView edges={['bottom']} style={styles.bottomBarSafe}>
         <View style={styles.bottomBar} onLayout={onMobileBarLayout}>
-          {/* Sliding Active White Pill */}
+          {/* Stage 1: Old Button Suction Implosion Pill ("disedot") */}
           <Animated.View
             pointerEvents="none"
             style={[
               styles.mobileSlidingPill,
               {
                 width: pillWidth,
-                transform: [{ translateX: mobileIndicatorX }],
+                opacity: suckOpacity,
+                transform: [
+                  { translateX: mobileFromX },
+                  { scaleX: suckScaleX },
+                  { scaleY: suckScaleY },
+                ],
+              },
+            ]}
+          />
+
+          {/* Stage 2: Traveling Liquid Droplet Core */}
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.mobileCoreDroplet,
+              {
+                opacity: coreOpacity,
+                transform: [
+                  { translateX: mobileCoreX },
+                  { scaleX: coreScaleMain },
+                  { scaleY: coreScaleCross },
+                ],
+              },
+            ]}
+          />
+
+          {/* Stage 3a: Target Button Ejection Shockwave Halo */}
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.mobileHaloRing,
+              {
+                width: pillWidth,
+                opacity: haloOpacity,
+                transform: [
+                  { translateX: mobileToX },
+                  { scaleX: haloScale },
+                  { scaleY: haloScale },
+                ],
+              },
+            ]}
+          />
+
+          {/* Stage 3b: Target Button Ejected Active White Pill ("dikeluarkan") */}
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.mobileSlidingPill,
+              {
+                width: pillWidth,
+                opacity: ejectOpacity,
+                transform: [
+                  { translateX: mobileToX },
+                  { scaleX: ejectScaleX },
+                  { scaleY: ejectScaleY },
+                ],
               },
             ]}
           />
 
           {navItems.map((item) => {
             const selected = currentTab === item.index;
+            const hasWhiteBg = visualInkTab === item.index;
+            const iconColor = hasWhiteBg
+              ? AppColors.inkDark
+              : selected
+                ? AppColors.pureWhite
+                : INACTIVE_ICON;
+
             return (
               <TactileIconButton
                 key={item.index}
                 style={styles.navItem}
-                onPress={() => setCurrentTab(item.index)}
+                onPress={() => handleNavPress(item.index)}
               >
-                <View style={styles.iconWrap}>
+                <Animated.View
+                  style={[
+                    styles.iconWrap,
+                    {
+                      transform: [
+                        { translateY: iconHops[item.index] },
+                        { scale: iconScales[item.index] },
+                      ],
+                    },
+                  ]}
+                >
                   <Ionicons
                     name={selected ? item.activeIcon : item.icon}
                     size={19}
-                    color={selected ? AppColors.inkDark : INACTIVE_ICON}
+                    color={iconColor}
                   />
                   {item.badge !== undefined && item.badge > 0 && (
                     <View style={styles.badge}>
                       <Text style={styles.badgeText}>{item.badge}</Text>
                     </View>
                   )}
-                </View>
+                </Animated.View>
                 <Text
                   style={[
                     styles.navLabel,
@@ -648,6 +1164,26 @@ const styles = StyleSheet.create({
     height: RAIL_BTN_SIZE,
     borderRadius: RAIL_BTN_SIZE / 2,
     backgroundColor: AppColors.pureWhite,
+  },
+  railCoreDroplet: {
+    position: 'absolute',
+    top: 5 + (RAIL_BTN_SIZE - 10) / 2,
+    left: 5 + (RAIL_BTN_SIZE - 10) / 2,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: AppColors.pureWhite,
+  },
+  railHaloRing: {
+    position: 'absolute',
+    top: 5,
+    left: 5,
+    width: RAIL_BTN_SIZE,
+    height: RAIL_BTN_SIZE,
+    borderRadius: RAIL_BTN_SIZE / 2,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.85)',
+    backgroundColor: 'transparent',
   },
   railBtn: {
     width: RAIL_BTN_SIZE,
@@ -916,6 +1452,25 @@ const styles = StyleSheet.create({
     height: 30,
     borderRadius: 15,
     backgroundColor: AppColors.pureWhite,
+  },
+  mobileCoreDroplet: {
+    position: 'absolute',
+    top: 18,
+    left: 0,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: AppColors.pureWhite,
+  },
+  mobileHaloRing: {
+    position: 'absolute',
+    top: 8,
+    left: 0,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.85)',
+    backgroundColor: 'transparent',
   },
   navItem: {
     alignItems: 'center',
