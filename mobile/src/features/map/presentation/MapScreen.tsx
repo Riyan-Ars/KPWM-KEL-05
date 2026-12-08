@@ -21,6 +21,10 @@ import {
   HotspotModel,
 } from '../../hotspots/data/hotspotModel';
 import { formatLocationDisplayName } from '../../profile/data/locationPreset';
+import {
+  AnimatedHudEntrance,
+  TactilePressable,
+} from '../../shared/widgets/AnimatedMotion';
 import { EditorialCard } from '../../shared/widgets/EditorialCard';
 import { StatusBadge } from '../../shared/widgets/StatusBadge';
 import {
@@ -148,11 +152,10 @@ export const MapScreen: React.FC = () => {
           ).map(([label, count, mode]) => {
             const active = filter === mode;
             return (
-              <TouchableOpacity
+              <TactilePressable
                 key={mode}
                 style={[styles.countPill, active && styles.countPillActive]}
                 onPress={() => setFilter(mode)}
-                activeOpacity={0.8}
               >
                 <Text style={[styles.countPillLabel, active && styles.countPillLabelActive]}>
                   {label}
@@ -162,7 +165,7 @@ export const MapScreen: React.FC = () => {
                     {count}
                   </Text>
                 </View>
-              </TouchableOpacity>
+              </TactilePressable>
             );
           })}
 
@@ -278,7 +281,11 @@ export const MapScreen: React.FC = () => {
 
         {/* Selected Hotspot HUD Telemetry Inspector (Top-Left on Desktop, Bottom Sheet on Mobile) */}
         {selectedHotspot && (
-          <View style={isDesktopHud ? styles.hudLeftFloating : styles.hudBottomSheet}>
+          <AnimatedHudEntrance
+            triggerKey={selectedHotspot.id}
+            fromDesktopLeft={isDesktopHud}
+            style={isDesktopHud ? styles.hudLeftFloating : styles.hudBottomSheet}
+          >
             <EditorialCard
               padding={16}
               backgroundColor="rgba(23, 25, 29, 0.96)"
@@ -372,12 +379,16 @@ export const MapScreen: React.FC = () => {
                 </Text>
               </View>
             </EditorialCard>
-          </View>
+          </AnimatedHudEntrance>
         )}
 
         {/* Selected City AQI HUD Card */}
         {selectedAqiPoint && (
-          <View style={isDesktopHud ? styles.hudLeftFloating : styles.hudBottomSheet}>
+          <AnimatedHudEntrance
+            triggerKey={selectedAqiPoint.name}
+            fromDesktopLeft={isDesktopHud}
+            style={isDesktopHud ? styles.hudLeftFloating : styles.hudBottomSheet}
+          >
             <EditorialCard
               padding={16}
               backgroundColor="rgba(23, 25, 29, 0.96)"
@@ -415,7 +426,7 @@ export const MapScreen: React.FC = () => {
                 </View>
               </View>
             </EditorialCard>
-          </View>
+          </AnimatedHudEntrance>
         )}
       </View>
     </View>

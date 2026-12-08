@@ -2,11 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  LayoutAnimation,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
+  UIManager,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -29,6 +32,10 @@ import {
   getRecommendationPriorityColor,
   getRecommendationPriorityLabel,
 } from '../../recommendations/domain/recommendationModel';
+import {
+  AnimatedExpandSection,
+  TactilePressable,
+} from '../../shared/widgets/AnimatedMotion';
 import { EditorialCard } from '../../shared/widgets/EditorialCard';
 import { StatusBadge } from '../../shared/widgets/StatusBadge';
 import {
@@ -41,6 +48,10 @@ import {
   getWeatherDescription,
   getWindDirectionLabel,
 } from '../../weather/data/weatherModel';
+
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 
 export const HomeScreen: React.FC = () => {
   const {
@@ -401,10 +412,15 @@ export const HomeScreen: React.FC = () => {
                     : 'Normal';
 
             return (
-              <TouchableOpacity
+              <TactilePressable
                 key={hs.id}
-                activeOpacity={0.86}
-                onPress={() => setExpandedHotspotId(expanded ? '__none__' : hs.id)}
+                scaleTo={0.985}
+                onPress={() => {
+                  if (Platform.OS !== 'web') {
+                    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                  }
+                  setExpandedHotspotId(expanded ? '__none__' : hs.id);
+                }}
                 style={[
                   styles.accordionCard,
                   expanded && styles.accordionCardExpanded,
@@ -442,7 +458,7 @@ export const HomeScreen: React.FC = () => {
                 </View>
 
                 {expanded && (
-                  <View style={styles.expandedBody}>
+                  <AnimatedExpandSection style={styles.expandedBody}>
                     <View style={styles.expandedGrid}>
                       <View style={styles.expandedCol}>
                         <Text style={styles.expandedLabel}>{strings.coordinates}</Text>
@@ -476,9 +492,9 @@ export const HomeScreen: React.FC = () => {
                         </Text>
                       </TouchableOpacity>
                     </View>
-                  </View>
+                  </AnimatedExpandSection>
                 )}
-              </TouchableOpacity>
+              </TactilePressable>
             );
           })}
         </View>
@@ -547,16 +563,15 @@ export const HomeScreen: React.FC = () => {
               </Text>
             </View>
 
-            <TouchableOpacity
+            <TactilePressable
               style={styles.whiteCtaBtn}
               onPress={() => setCurrentTab(1)}
-              activeOpacity={0.85}
             >
               <Ionicons name="compass" size={15} color={AppColors.inkDark} />
               <Text style={styles.whiteCtaText}>
                 {isId ? 'Buka Radar' : 'Live Radar'}
               </Text>
-            </TouchableOpacity>
+            </TactilePressable>
           </View>
 
           {isWide ? (

@@ -1,5 +1,5 @@
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
 import Svg, {
   Circle,
   ClipPath,
@@ -11,6 +11,8 @@ import Svg, {
   Rect,
 } from 'react-native-svg';
 import { AppColors, withAlpha } from '../../../core/theme/colors';
+
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
   const rad = ((angleDeg - 90) * Math.PI) / 180.0;
@@ -25,6 +27,29 @@ function describeArc(cx: number, cy: number, r: number, startAngle: number, endA
   const end = polarToCartesian(cx, cy, r, startAngle);
   const largeArcFlag = endAngle - startAngle <= 180 ? '0' : '1';
   return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 ${largeArcFlag} 0 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
+}
+
+function useAnimatedRatio(target: number, duration = 680): number {
+  const clampedTarget = Math.max(0, Math.min(1, target));
+  const animRef = useRef(new Animated.Value(0)).current;
+  const [current, setCurrent] = useState(0);
+
+  useEffect(() => {
+    const id = animRef.addListener(({ value }) => {
+      setCurrent(value);
+    });
+    Animated.timing(animRef, {
+      toValue: clampedTarget,
+      duration,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+    return () => {
+      animRef.removeListener(id);
+    };
+  }, [animRef, clampedTarget, duration]);
+
+  return current;
 }
 
 export interface RadialArcGaugeProps {
@@ -46,20 +71,19 @@ export const RadialArcGauge: React.FC<RadialArcGaugeProps> = ({
   accentColor = AppColors.signalLime,
   size = 118,
 }) => {
-  const clamped = Math.max(0, Math.min(1, progress));
+  const animated = useAnimatedRatio(progress, 720);
   const cx = size / 2;
   const cy = size / 2 + 4;
   const r = size / 2 - 13;
 
-  // Sweep from -125 deg to +125 deg (250 deg total, 0 deg = straight up)
   const startDeg = -125;
   const sweepDeg = 250;
   const endDeg = startDeg + sweepDeg;
-  const activeEndDeg = startDeg + sweepDeg * clamped;
+  const activeEndDeg = startDeg + sweepDeg * animated;
 
   const trackPath = describeArc(cx, cy, r, startDeg, endDeg);
   const activePath =
-    clamped > 0.01 ? describeArc(cx, cy, r, startDeg, activeEndDeg) : '';
+    animated > 0.01 ? describeArc(cx, cy, r, startDeg, activeEndDeg) : '';
 
   const needleTip = polarToCartesian(cx, cy, r - 9, activeEndDeg);
   const tickCount = 21;
@@ -71,6 +95,16 @@ export const RadialArcGauge: React.FC<RadialArcGaugeProps> = ({
     const active = deg <= activeEndDeg;
     return { p1, p2, isMajor, active };
   });
+
+  // Animate numeric text when valueText is purely numeric
+  const parsedNum = Number(valueText);
+  const targetRatio = Math.max(0.0001, Math.min(1, progress));
+  const displayedText =
+    !Number.isNaN(parsedNum) && valueText.trim() !== ''
+      ? valueText.includes('.')
+        ? ((parsedNum * animated) / targetRatio).toFixed(1)
+        : String(Math.round((parsedNum * animated) / targetRatio))
+      : valueText;
 
   return (
     <View style={styles.gaugeTile}>
@@ -94,7 +128,7 @@ export const RadialArcGauge: React.FC<RadialArcGaugeProps> = ({
               y1={t.p1.y}
               x2={t.p2.x}
               y2={t.p2.y}
-              stroke={t.active ? withAlpha(accentColor, 0.75) : 'rgba(255,255,255,0.16)'}
+              stroke={t.active ? withAlpha(accentColor, 0.78) : 'rgba(255,255,255,0.16)'}
               strokeWidth={t.isMajor ? 1.5 : 1}
               strokeLinecap="round"
             />
@@ -127,11 +161,18 @@ export const RadialArcGauge: React.FC<RadialArcGaugeProps> = ({
             strokeWidth={2.2}
             strokeLinecap="round"
           />
-          <Circle cx={cx} cy={cy} r={4.5} fill={AppColors.surfaceElevated} stroke={accentColor} strokeWidth={2} />
+          <Circle
+            cx={cx}
+            cy={cy}
+            r={4.5}
+            fill={AppColors.surfaceElevated}
+            stroke={accentColor}
+            strokeWidth={2}
+          />
         </Svg>
 
         <View style={[styles.radialReadout, { top: cy + 12 }]}>
-          <Text style={styles.gaugeValue}>{valueText}</Text>
+          <Text style={styles.gaugeValue}>{displayedText}</Text>
           <Text style={styles.gaugeUnit}>{unitText}</Text>
         </View>
       </View>
@@ -158,15 +199,16 @@ export const LiquidCircleGauge: React.FC<LiquidCircleGaugeProps> = ({
   fillColor = AppColors.amberGold,
   size = 118,
 }) => {
-  const clamped = Math.max(0.05, Math.min(0.96, fillRatio));
+  const targetClamped = Math.max(0.06, Math.min(0.96, fillRatio));
+  const animated = useAnimatedRatio(targetClamped, 760);
   const cx = size / 2;
   const cy = size / 2;
   const outerR = size / 2 - 8;
   const innerR = outerR - 5;
   const innerTop = cy - innerR;
   const innerDiam = innerR * 2;
-  const liquidTopY = innerTop + innerDiam * (1 - clamped);
-  const liquidH = innerDiam * clamped + 4;
+  const liquidTopY = innerTop + innerDiam * (1 - animated);
+  const liquidH = innerDiam * animated + 4;
 
   return (
     <View style={styles.gaugeTile}>
@@ -239,6 +281,22 @@ export const CompassRoseDial: React.FC<CompassRoseDialProps> = ({
   subLabel,
   size = 78,
 }) => {
+  const rotAnim = useRef(new Animated.Value(degrees)).current;
+
+  useEffect(() => {
+    Animated.spring(rotAnim, {
+      toValue: degrees,
+      damping: 16,
+      stiffness: 140,
+      useNativeDriver: USE_NATIVE_DRIVER,
+    }).start();
+  }, [degrees, rotAnim]);
+
+  const rotateStr = rotAnim.interpolate({
+    inputRange: [0, 360],
+    outputRange: ['0deg', '360deg'],
+  });
+
   const cx = size / 2;
   const cy = size / 2;
   const r = size / 2 - 5;
@@ -252,9 +310,10 @@ export const CompassRoseDial: React.FC<CompassRoseDialProps> = ({
     return { p1, p2, isCardinal };
   });
 
-  const tip = polarToCartesian(cx, cy, r + 1, degrees);
-  const baseLeft = polarToCartesian(cx, cy, r - 8, degrees - 10);
-  const baseRight = polarToCartesian(cx, cy, r - 8, degrees + 10);
+  // Pointer drawn at 0 deg (top) and rotated smoothly by Animated.View
+  const tip = polarToCartesian(cx, cy, r + 1, 0);
+  const baseLeft = polarToCartesian(cx, cy, r - 8, -10);
+  const baseRight = polarToCartesian(cx, cy, r - 8, 10);
   const pointerPts = `${tip.x.toFixed(1)},${tip.y.toFixed(1)} ${baseLeft.x.toFixed(1)},${baseLeft.y.toFixed(1)} ${baseRight.x.toFixed(1)},${baseRight.y.toFixed(1)}`;
 
   return (
@@ -279,8 +338,19 @@ export const CompassRoseDial: React.FC<CompassRoseDialProps> = ({
             strokeWidth={t.isCardinal ? 1.5 : 1}
           />
         ))}
-        <Polygon points={pointerPts} fill={AppColors.emberVermilion} />
       </Svg>
+
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.compassNeedleOverlay,
+          { width: size, height: size, transform: [{ rotate: rotateStr }] },
+        ]}
+      >
+        <Svg width={size} height={size}>
+          <Polygon points={pointerPts} fill={AppColors.emberVermilion} />
+        </Svg>
+      </Animated.View>
 
       <View style={styles.compassCenter}>
         <Text style={styles.compassDir}>{directionLabel}</Text>
@@ -297,6 +367,8 @@ export const SegmentedProgressBar: React.FC<{
   color?: string;
 }> = ({ label, rightValue, ratio, color = AppColors.amberGold }) => {
   const clamped = Math.max(0.04, Math.min(1, ratio));
+  const animated = useAnimatedRatio(clamped, 600);
+
   return (
     <View style={styles.segWrap}>
       <View style={styles.segTopRow}>
@@ -307,7 +379,7 @@ export const SegmentedProgressBar: React.FC<{
         <View
           style={[
             styles.segFill,
-            { width: `${Math.round(clamped * 100)}%`, backgroundColor: color },
+            { width: `${Math.round(animated * 100)}%`, backgroundColor: color },
           ]}
         />
       </View>
@@ -385,6 +457,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+  },
+  compassNeedleOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
   },
   compassCenter: {
     position: 'absolute',

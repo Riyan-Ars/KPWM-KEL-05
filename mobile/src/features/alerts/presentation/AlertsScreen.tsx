@@ -2,9 +2,12 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
 import {
   FlatList,
+  LayoutAnimation,
+  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
+  UIManager,
   View,
 } from 'react-native';
 import { AppColors, withAlpha } from '../../../core/theme/colors';
@@ -17,7 +20,15 @@ import {
   getAlertSeverityColor,
   getAlertTypeIconName,
 } from '../data/alertModel';
+import {
+  AnimatedExpandSection,
+  TactilePressable,
+} from '../../shared/widgets/AnimatedMotion';
 import { StatusBadge } from '../../shared/widgets/StatusBadge';
+
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 
 type AlertFilterType = 'all' | 'hotspotsOnly' | 'aqiOnly';
 
@@ -81,16 +92,15 @@ export const AlertsScreen: React.FC = () => {
             ).map(([label, type]) => {
               const active = filter === type;
               return (
-                <TouchableOpacity
+                <TactilePressable
                   key={type}
                   style={[styles.filterPill, active && styles.filterPillActive]}
                   onPress={() => setFilter(type)}
-                  activeOpacity={0.8}
                 >
                   <Text style={[styles.filterPillText, active && styles.filterPillTextActive]}>
                     {label}
                   </Text>
-                </TouchableOpacity>
+                </TactilePressable>
               );
             })}
           </View>
@@ -114,9 +124,12 @@ export const AlertsScreen: React.FC = () => {
               expandedId === item.id || (expandedId === null && index === 0);
 
             return (
-              <TouchableOpacity
-                activeOpacity={0.88}
+              <TactilePressable
+                scaleTo={0.985}
                 onPress={() => {
+                  if (Platform.OS !== 'web') {
+                    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                  }
                   setExpandedId(isExpanded ? '__none__' : item.id);
                   if (!item.isRead) markAlertAsRead(item.id);
                 }}
@@ -179,7 +192,7 @@ export const AlertsScreen: React.FC = () => {
                 </View>
 
                 {isExpanded && (
-                  <View style={styles.expandedSection}>
+                  <AnimatedExpandSection style={styles.expandedSection}>
                     <View
                       style={[
                         styles.calloutBox,
@@ -210,9 +223,9 @@ export const AlertsScreen: React.FC = () => {
                         </Text>
                       </TouchableOpacity>
                     </View>
-                  </View>
+                  </AnimatedExpandSection>
                 )}
-              </TouchableOpacity>
+              </TactilePressable>
             );
           }}
         />

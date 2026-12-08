@@ -1,7 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
   Image,
+  LayoutChangeEvent,
+  Platform,
+  Pressable,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -20,6 +25,12 @@ import { LocationSelectorModal } from './LocationSelectorModal';
 
 const LOGO_SOURCE = require('../../../../assets/logo.png');
 const INACTIVE_ICON = '#8E95A2';
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+
+// Desktop rail geometry: 40px button + 6px gap = 46px stride
+const RAIL_BTN_SIZE = 40;
+const RAIL_GAP = 6;
+const RAIL_STRIDE = RAIL_BTN_SIZE + RAIL_GAP;
 
 export const AppNavScaffold: React.FC = () => {
   const {
@@ -41,6 +52,69 @@ export const AppNavScaffold: React.FC = () => {
   const isDesktop = width >= 768;
   const isWideDesktop = width >= 1060;
   const [locationModalVisible, setLocationModalVisible] = useState(false);
+  const [mobileBarWidth, setMobileBarWidth] = useState(width);
+
+  // Sliding navbar active pill indicator
+  const navAnim = useRef(new Animated.Value(currentTab)).current;
+  // Screen entrance crossfade + subtle vertical glide
+  const screenOpacity = useRef(new Animated.Value(1)).current;
+  const screenTranslateY = useRef(new Animated.Value(0)).current;
+  const screenScale = useRef(new Animated.Value(1)).current;
+  // Refresh icon spin
+  const refreshSpin = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    // 1. Glide active pill with spring physics
+    Animated.spring(navAnim, {
+      toValue: currentTab,
+      damping: 19,
+      stiffness: 210,
+      mass: 0.85,
+      useNativeDriver: USE_NATIVE_DRIVER,
+    }).start();
+
+    // 2. Smooth screen entrance choreography
+    screenOpacity.setValue(0.25);
+    screenTranslateY.setValue(10);
+    screenScale.setValue(0.988);
+
+    Animated.parallel([
+      Animated.timing(screenOpacity, {
+        toValue: 1,
+        duration: 240,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+      Animated.timing(screenTranslateY, {
+        toValue: 0,
+        duration: 260,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+      Animated.timing(screenScale, {
+        toValue: 1,
+        duration: 260,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+    ]).start();
+  }, [currentTab, navAnim, screenOpacity, screenScale, screenTranslateY]);
+
+  const handleRefreshPress = () => {
+    refreshSpin.setValue(0);
+    Animated.timing(refreshSpin, {
+      toValue: 1,
+      duration: 550,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: USE_NATIVE_DRIVER,
+    }).start();
+    refreshAll();
+  };
+
+  const spinDeg = refreshSpin.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  });
 
   const withinRadiusCount = useMemo(
     () => hotspots.filter((h) => (h.distanceKm ?? 9999) <= alertRadiusKm).length,
@@ -87,48 +161,92 @@ export const AppNavScaffold: React.FC = () => {
     },
   ];
 
-  const renderScreens = () => (
-    <View style={styles.screenArea}>
-      <View style={[styles.tabPane, currentTab !== 0 && styles.hiddenPane]}>
-        <HomeScreen />
+  const renderScreens = () => {
+    const activeAnimStyle = {
+      opacity: screenOpacity,
+      transform: [{ translateY: screenTranslateY }, { scale: screenScale }],
+    };
+
+    return (
+      <View style={styles.screenArea}>
+        <Animated.View
+          style={[
+            styles.tabPane,
+            currentTab === 0 ? activeAnimStyle : styles.hiddenPane,
+          ]}
+        >
+          <HomeScreen />
+        </Animated.View>
+        <Animated.View
+          style={[
+            styles.tabPane,
+            currentTab === 1 ? activeAnimStyle : styles.hiddenPane,
+          ]}
+        >
+          <MapScreen />
+        </Animated.View>
+        <Animated.View
+          style={[
+            styles.tabPane,
+            currentTab === 2 ? activeAnimStyle : styles.hiddenPane,
+          ]}
+        >
+          <AirQualityScreen />
+        </Animated.View>
+        <Animated.View
+          style={[
+            styles.tabPane,
+            currentTab === 3 ? activeAnimStyle : styles.hiddenPane,
+          ]}
+        >
+          <AlertsScreen />
+        </Animated.View>
+        <Animated.View
+          style={[
+            styles.tabPane,
+            currentTab === 4 ? activeAnimStyle : styles.hiddenPane,
+          ]}
+        >
+          <ProfileScreen />
+        </Animated.View>
       </View>
-      <View style={[styles.tabPane, currentTab !== 1 && styles.hiddenPane]}>
-        <MapScreen />
-      </View>
-      <View style={[styles.tabPane, currentTab !== 2 && styles.hiddenPane]}>
-        <AirQualityScreen />
-      </View>
-      <View style={[styles.tabPane, currentTab !== 3 && styles.hiddenPane]}>
-        <AlertsScreen />
-      </View>
-      <View style={[styles.tabPane, currentTab !== 4 && styles.hiddenPane]}>
-        <ProfileScreen />
-      </View>
-    </View>
-  );
+    );
+  };
 
   if (isDesktop) {
+    const railIndicatorY = navAnim.interpolate({
+      inputRange: [0, 1, 2, 3, 4],
+      outputRange: [0, RAIL_STRIDE, RAIL_STRIDE * 2, RAIL_STRIDE * 3, RAIL_STRIDE * 4],
+    });
+
     return (
       <SafeAreaView style={styles.desktopRoot} edges={['top', 'bottom', 'left', 'right']}>
-        {/* Slim Haulix Icon Rail */}
+        {/* Slim Haulix Icon Rail with Sliding White Pill */}
         <View style={styles.slimRail}>
-          <TouchableOpacity
+          <TactileIconButton
             style={styles.railLogoWrap}
             onPress={() => setCurrentTab(0)}
-            activeOpacity={0.8}
           >
             <Image source={LOGO_SOURCE} style={styles.railLogo} resizeMode="contain" />
-          </TouchableOpacity>
+          </TactileIconButton>
 
           <View style={styles.railTrack}>
+            {/* Sliding Active White Circle */}
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.railSlidingPill,
+                { transform: [{ translateY: railIndicatorY }] },
+              ]}
+            />
+
             {navItems.map((item) => {
               const selected = currentTab === item.index;
               return (
-                <TouchableOpacity
+                <TactileIconButton
                   key={item.index}
-                  style={[styles.railBtn, selected && styles.railBtnActive]}
+                  style={styles.railBtn}
                   onPress={() => setCurrentTab(item.index)}
-                  activeOpacity={0.8}
                   accessibilityLabel={item.label}
                 >
                   <Ionicons
@@ -141,26 +259,27 @@ export const AppNavScaffold: React.FC = () => {
                       <Text style={styles.badgeText}>{item.badge}</Text>
                     </View>
                   )}
-                </TouchableOpacity>
+                </TactileIconButton>
               );
             })}
           </View>
 
           <View style={styles.railFooter}>
-            <TouchableOpacity
+            <TactileIconButton
               style={styles.railSmallBtn}
               onPress={() => setLocale(locale === 'id' ? 'en' : 'id')}
-              activeOpacity={0.78}
             >
               <Text style={styles.railLangText}>{locale.toUpperCase()}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
+            </TactileIconButton>
+            <TactileIconButton
               style={styles.railSmallBtn}
-              onPress={() => refreshAll()}
+              onPress={handleRefreshPress}
               accessibilityLabel={strings.mapRefresh}
             >
-              <Ionicons name="refresh" size={16} color={INACTIVE_ICON} />
-            </TouchableOpacity>
+              <Animated.View style={{ transform: [{ rotate: spinDeg }] }}>
+                <Ionicons name="refresh" size={16} color={INACTIVE_ICON} />
+              </Animated.View>
+            </TactileIconButton>
           </View>
         </View>
 
@@ -235,7 +354,27 @@ export const AppNavScaffold: React.FC = () => {
     );
   }
 
-  // Mobile Layout (< 768px)
+  // Mobile Layout (< 768px) with Horizontal Sliding Pill Indicator
+  const innerBarWidth = Math.max(200, mobileBarWidth - 12);
+  const slotWidth = innerBarWidth / 5;
+  const pillWidth = 48;
+  const mobilePillOffset = (slotWidth - pillWidth) / 2;
+  const mobileIndicatorX = navAnim.interpolate({
+    inputRange: [0, 1, 2, 3, 4],
+    outputRange: [
+      mobilePillOffset,
+      slotWidth + mobilePillOffset,
+      slotWidth * 2 + mobilePillOffset,
+      slotWidth * 3 + mobilePillOffset,
+      slotWidth * 4 + mobilePillOffset,
+    ],
+  });
+
+  const onMobileBarLayout = (e: LayoutChangeEvent) => {
+    const w = e.nativeEvent.layout.width;
+    if (w > 0) setMobileBarWidth(w);
+  };
+
   return (
     <SafeAreaView style={styles.safeRoot} edges={['top', 'left', 'right']}>
       <View style={styles.mobileTopBar}>
@@ -277,11 +416,13 @@ export const AppNavScaffold: React.FC = () => {
 
           <TouchableOpacity
             style={styles.mobileIconChip}
-            onPress={() => refreshAll()}
+            onPress={handleRefreshPress}
             accessibilityLabel={strings.mapRefresh}
             hitSlop={6}
           >
-            <Ionicons name="refresh" size={15} color={AppColors.secondaryText} />
+            <Animated.View style={{ transform: [{ rotate: spinDeg }] }}>
+              <Ionicons name="refresh" size={15} color={AppColors.secondaryText} />
+            </Animated.View>
           </TouchableOpacity>
         </View>
       </View>
@@ -289,17 +430,28 @@ export const AppNavScaffold: React.FC = () => {
       {renderScreens()}
 
       <SafeAreaView edges={['bottom']} style={styles.bottomBarSafe}>
-        <View style={styles.bottomBar}>
+        <View style={styles.bottomBar} onLayout={onMobileBarLayout}>
+          {/* Sliding Active White Pill */}
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.mobileSlidingPill,
+              {
+                width: pillWidth,
+                transform: [{ translateX: mobileIndicatorX }],
+              },
+            ]}
+          />
+
           {navItems.map((item) => {
             const selected = currentTab === item.index;
             return (
-              <TouchableOpacity
+              <TactileIconButton
                 key={item.index}
                 style={styles.navItem}
                 onPress={() => setCurrentTab(item.index)}
-                activeOpacity={0.78}
               >
-                <View style={[styles.iconWrap, selected && styles.iconWrapActive]}>
+                <View style={styles.iconWrap}>
                   <Ionicons
                     name={selected ? item.activeIcon : item.icon}
                     size={19}
@@ -323,7 +475,7 @@ export const AppNavScaffold: React.FC = () => {
                 >
                   {item.label}
                 </Text>
-              </TouchableOpacity>
+              </TactileIconButton>
             );
           })}
         </View>
@@ -336,6 +488,47 @@ export const AppNavScaffold: React.FC = () => {
         onSelect={selectLocation}
       />
     </SafeAreaView>
+  );
+};
+
+const TactileIconButton: React.FC<{
+  children: React.ReactNode;
+  onPress: () => void;
+  style?: object;
+  accessibilityLabel?: string;
+}> = ({ children, onPress, style, accessibilityLabel }) => {
+  const scale = useRef(new Animated.Value(1)).current;
+
+  const handlePressIn = () => {
+    Animated.spring(scale, {
+      toValue: 0.9,
+      damping: 15,
+      stiffness: 300,
+      useNativeDriver: USE_NATIVE_DRIVER,
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    Animated.spring(scale, {
+      toValue: 1,
+      damping: 14,
+      stiffness: 260,
+      useNativeDriver: USE_NATIVE_DRIVER,
+    }).start();
+  };
+
+  return (
+    <Pressable
+      onPress={onPress}
+      onPressIn={handlePressIn}
+      onPressOut={handlePressOut}
+      accessibilityLabel={accessibilityLabel}
+      style={style}
+    >
+      <Animated.View style={[styles.tactileInner, { transform: [{ scale }] }]}>
+        {children}
+      </Animated.View>
+    </Pressable>
   );
 };
 
@@ -362,6 +555,10 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     backgroundColor: AppColors.bgCanvas,
+  },
+  tactileInner: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   slimRail: {
     width: 68,
@@ -392,24 +589,31 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: AppColors.hairlineBorder,
     padding: 5,
-    gap: 6,
+    gap: RAIL_GAP,
     alignItems: 'center',
+    position: 'relative',
+  },
+  railSlidingPill: {
+    position: 'absolute',
+    top: 5,
+    left: 5,
+    width: RAIL_BTN_SIZE,
+    height: RAIL_BTN_SIZE,
+    borderRadius: RAIL_BTN_SIZE / 2,
+    backgroundColor: AppColors.pureWhite,
   },
   railBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: RAIL_BTN_SIZE,
+    height: RAIL_BTN_SIZE,
+    borderRadius: RAIL_BTN_SIZE / 2,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
-  railBtnActive: {
-    backgroundColor: AppColors.pureWhite,
-  },
   railBadge: {
     position: 'absolute',
-    top: 2,
-    right: 2,
+    top: -4,
+    right: -4,
     backgroundColor: AppColors.emberVermilion,
     borderRadius: 7,
     minWidth: 14,
@@ -634,6 +838,15 @@ const styles = StyleSheet.create({
     paddingTop: 7,
     paddingBottom: 5,
     paddingHorizontal: 6,
+    position: 'relative',
+  },
+  mobileSlidingPill: {
+    position: 'absolute',
+    top: 10,
+    left: 6,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: AppColors.pureWhite,
   },
   navItem: {
     alignItems: 'center',
@@ -647,9 +860,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 4,
     borderRadius: 14,
-  },
-  iconWrapActive: {
-    backgroundColor: AppColors.pureWhite,
   },
   badge: {
     position: 'absolute',
