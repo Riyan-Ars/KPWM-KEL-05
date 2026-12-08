@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppColors } from '../../../core/theme/colors';
+import { getAqiCategoryColor } from '../../air_quality/data/airQualityModel';
 import { NavTabIndex, useFireguard } from '../../../state/FireguardContext';
 import { AirQualityScreen } from '../../air_quality/presentation/AirQualityScreen';
 import { AlertsScreen } from '../../alerts/presentation/AlertsScreen';
@@ -876,8 +877,14 @@ export const AppNavScaffold: React.FC = () => {
           style={styles.mobileRibbonChip}
           onPress={() => setCurrentTab(1)}
           activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel={
+            strings.isId
+              ? `Titik api se-Indonesia: ${hotspots.length}`
+              : `Hotspots nationwide: ${hotspots.length}`
+          }
         >
-          <Ionicons name="flame" size={12} color={AppColors.emberVermilion} />
+          <Ionicons name="flame" size={14} color={AppColors.emberVermilion} />
           <Text style={styles.mobileRibbonLabel}>
             {strings.isId ? 'Nasional' : 'National'}
           </Text>
@@ -888,10 +895,16 @@ export const AppNavScaffold: React.FC = () => {
           style={styles.mobileRibbonChip}
           onPress={() => setCurrentTab(1)}
           activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel={
+            strings.isId
+              ? `Titik api dalam ${Math.round(alertRadiusKm)} km: ${withinRadiusCount}`
+              : `Hotspots within ${Math.round(alertRadiusKm)} km: ${withinRadiusCount}`
+          }
         >
           <Ionicons
             name="radio-button-on"
-            size={12}
+            size={14}
             color={withinRadiusCount > 0 ? AppColors.amberGold : AppColors.signalLime}
           />
           <Text style={styles.mobileRibbonLabel}>{Math.round(alertRadiusKm)}km</Text>
@@ -902,8 +915,20 @@ export const AppNavScaffold: React.FC = () => {
           style={styles.mobileRibbonChip}
           onPress={() => setCurrentTab(2)}
           activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel={
+            airQuality
+              ? `AQI ${airQuality.usAqi}`
+              : strings.isId
+                ? 'AQI belum tersedia'
+                : 'AQI not available'
+          }
         >
-          <Ionicons name="pulse" size={12} color={AppColors.signalLime} />
+          <Ionicons
+            name="pulse"
+            size={14}
+            color={airQuality ? getAqiCategoryColor(airQuality.usAqi) : AppColors.secondaryText}
+          />
           <Text style={styles.mobileRibbonLabel}>AQI</Text>
           <Text style={styles.mobileRibbonVal}>
             {airQuality ? airQuality.usAqi : '—'}
@@ -912,7 +937,7 @@ export const AppNavScaffold: React.FC = () => {
 
         {weather && (
           <View style={styles.mobileRibbonChip}>
-            <Ionicons name="thermometer-outline" size={12} color={AppColors.amberGold} />
+            <Ionicons name="thermometer-outline" size={14} color={AppColors.amberGold} />
             <Text style={styles.mobileRibbonVal}>{weather.temperature.toFixed(1)}°</Text>
           </View>
         )}
@@ -1391,14 +1416,15 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingHorizontal: 6,
     paddingVertical: 5,
+    minHeight: 36,
   },
   mobileRibbonLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '500',
     color: AppColors.secondaryText,
   },
   mobileRibbonVal: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '700',
     color: AppColors.primaryText,
     fontVariant: ['tabular-nums'],
@@ -1408,13 +1434,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: AppColors.hairlineBorder,
     borderRadius: 8,
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     paddingVertical: 6,
+    minWidth: 44,
+    minHeight: 40,
     alignItems: 'center',
     justifyContent: 'center',
   },
   mobileLangText: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '700',
     color: AppColors.primaryText,
   },
@@ -1491,20 +1519,20 @@ const styles = StyleSheet.create({
     top: -3,
     backgroundColor: AppColors.emberVermilion,
     borderRadius: 7,
-    minWidth: 14,
-    height: 14,
+    minWidth: 16,
+    height: 16,
     paddingHorizontal: 3,
     alignItems: 'center',
     justifyContent: 'center',
   },
   badgeText: {
     color: AppColors.pureWhite,
-    fontSize: 9,
+    fontSize: 10.5,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   navLabel: {
     marginTop: 3,
-    fontSize: 10,
+    fontSize: 11.5,
   },
 });
