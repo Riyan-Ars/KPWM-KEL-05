@@ -38,6 +38,12 @@ const SEVERITY_RANK: Record<AlertSeverity, number> = {
   info: 2,
 };
 
+const SEVERITY_LABEL: Record<AlertSeverity, { id: string; en: string }> = {
+  critical: { id: 'Bahaya', en: 'Danger' },
+  warning: { id: 'Waspada', en: 'Warning' },
+  info: { id: 'Info', en: 'Info' },
+};
+
 export const AlertsScreen: React.FC = () => {
   const { strings, alerts, markAlertAsRead, markAllAlertsAsRead, setCurrentTab } =
     useFireguard();
@@ -69,15 +75,16 @@ export const AlertsScreen: React.FC = () => {
             <View>
               <Text style={AppTypography.pageTitle}>{strings.alertsTitle}</Text>
               <Text style={styles.subCount}>
-                Total: {filteredList.length} {isId ? 'peringatan' : 'items'}
+                {filteredList.length} {isId ? 'peringatan' : 'alerts'}
               </Text>
             </View>
             <TouchableOpacity
               style={styles.ghostActionBtn}
               onPress={markAllAlertsAsRead}
               activeOpacity={0.8}
+              accessibilityRole="button"
             >
-              <Ionicons name="checkmark-done-outline" size={14} color={AppColors.primaryText} />
+              <Ionicons name="checkmark-done-outline" size={16} color={AppColors.primaryText} />
               <Text style={styles.ghostActionText}>{strings.markAllRead}</Text>
             </TouchableOpacity>
           </View>
@@ -86,7 +93,7 @@ export const AlertsScreen: React.FC = () => {
             {(
               [
                 [isId ? 'Semua' : 'All', 'all'],
-                [isId ? 'Titik Panas' : 'Hotspots', 'hotspotsOnly'],
+                [isId ? 'Titik Api' : 'Hotspots', 'hotspotsOnly'],
                 [isId ? 'Kualitas Udara' : 'Air Quality', 'aqiOnly'],
               ] as const
             ).map(([label, type]) => {
@@ -159,7 +166,7 @@ export const AlertsScreen: React.FC = () => {
 
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={styles.itemCode} numberOfLines={1}>
-                      {item.id.toUpperCase()} • {item.locationName}
+                      {item.locationName}
                     </Text>
                     <Text style={styles.itemTitle} numberOfLines={isExpanded ? 2 : 1}>
                       {item.title}
@@ -168,7 +175,7 @@ export const AlertsScreen: React.FC = () => {
 
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <StatusBadge
-                      label={item.severity}
+                      label={isId ? SEVERITY_LABEL[item.severity].id : SEVERITY_LABEL[item.severity].en}
                       color={sevColor}
                       showDot={!item.isRead}
                     />
@@ -217,16 +224,17 @@ export const AlertsScreen: React.FC = () => {
                       <TouchableOpacity
                         style={styles.actionBtn}
                         onPress={() => setCurrentTab(item.type === 'airQualityDegraded' ? 2 : 1)}
+                        accessibilityRole="button"
                       >
-                        <Ionicons name="compass-outline" size={14} color={AppColors.primaryText} />
+                        <Ionicons name="compass-outline" size={16} color={AppColors.primaryText} />
                         <Text style={styles.actionBtnText}>
                           {item.type === 'airQualityDegraded'
                             ? isId
                               ? 'Buka Kualitas Udara'
                               : 'View Air Quality'
                             : isId
-                              ? 'Lihat di Radar Peta'
-                              : 'View on Radar Map'}
+                              ? 'Lihat di peta'
+                              : 'View on map'}
                         </Text>
                       </TouchableOpacity>
                     </View>
@@ -279,11 +287,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: AppColors.hairlineBorderStrong,
     borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 14,
+    minHeight: 44,
   },
   ghostActionText: {
-    fontSize: 11.5,
+    fontSize: 13,
     fontWeight: '600',
     color: AppColors.primaryText,
   },
@@ -294,8 +302,9 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   filterPill: {
-    paddingHorizontal: 13,
-    paddingVertical: 6,
+    paddingHorizontal: 14,
+    minHeight: 44,
+    justifyContent: 'center',
     borderRadius: 999,
     backgroundColor: AppColors.surfaceCard,
     borderWidth: 1,
@@ -306,7 +315,7 @@ const styles = StyleSheet.create({
     borderColor: AppColors.pureWhite,
   },
   filterPillText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
     color: AppColors.secondaryText,
   },
@@ -357,7 +366,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   itemCode: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: AppColors.secondaryText,
     fontVariant: ['tabular-nums'],
@@ -383,7 +392,7 @@ const styles = StyleSheet.create({
     borderColor: AppColors.hairlineBorder,
   },
   metaChipText: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '600',
     color: AppColors.secondaryText,
     fontVariant: ['tabular-nums'],
@@ -404,9 +413,9 @@ const styles = StyleSheet.create({
   },
   calloutSummary: {
     flex: 1,
-    fontSize: 12,
+    fontSize: 13,
     color: AppColors.primaryText,
-    lineHeight: 17,
+    lineHeight: 19,
   },
   actionRow: {
     marginTop: 10,
@@ -423,9 +432,10 @@ const styles = StyleSheet.create({
     borderColor: AppColors.hairlineBorderStrong,
     borderRadius: 10,
     paddingVertical: 9,
+    minHeight: 44,
   },
   actionBtnText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
     color: AppColors.primaryText,
   },
