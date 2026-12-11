@@ -341,7 +341,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.secondaryText,
   },
   filterPillTextActive: {
-    color: colors.inkDark,
+    color: colors.onAccent,
     fontWeight: '700',
   },
   emptyBox: {

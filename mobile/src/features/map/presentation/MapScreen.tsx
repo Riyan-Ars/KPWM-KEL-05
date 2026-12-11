@@ -484,7 +484,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.secondaryText,
   },
   countPillLabelActive: {
-    color: colors.inkDark,
+    color: colors.onAccent,
     fontWeight: '700',
   },
   countBadge: {
@@ -494,7 +494,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingVertical: 1.5,
   },
   countBadgeActive: {
-    backgroundColor: withAlpha(colors.inkDark, 0.12),
+    backgroundColor: withAlpha(colors.onAccent, 0.12),
   },
   countBadgeText: {
     fontSize: 12,
@@ -503,7 +503,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   countBadgeTextActive: {
-    color: colors.inkDark,
+    color: colors.onAccent,
   },
   barDivider: {
     width: 1,

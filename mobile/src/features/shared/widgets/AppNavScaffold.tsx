@@ -664,9 +664,9 @@ export const AppNavScaffold: React.FC = () => {
               const selected = currentTab === item.index;
               const hasWhiteBg = visualInkTab === item.index;
               const iconColor = hasWhiteBg
-                ? colors.inkDark
+                ? colors.onAccent
                 : selected
-                  ? colors.inkDark
+                  ? colors.onAccent
                   : colors.secondaryText;
 
               return (
@@ -1070,7 +1070,7 @@ export const AppNavScaffold: React.FC = () => {
             const selected = currentTab === item.index;
             const hasWhiteBg = visualInkTab === item.index;
             const iconColor = hasWhiteBg
-              ? colors.inkDark
+              ? colors.onAccent
               : selected
                 ? colors.pureWhite
                 : colors.secondaryText;
@@ -1107,7 +1107,7 @@ export const AppNavScaffold: React.FC = () => {
                   style={[
                     styles.navLabel,
                     {
-                      color: selected ? colors.inkDark : colors.secondaryText,
+                      color: selected ? colors.onAccent : colors.secondaryText,
                       fontWeight: selected ? '600' : '500',
                     },
                   ]}

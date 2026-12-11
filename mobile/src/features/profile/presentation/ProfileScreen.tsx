@@ -538,7 +538,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.secondaryText,
   },
   segmentTextActive: {
-    color: colors.inkDark,
+    color: colors.onAccent,
   },
   zoneHeader: {
     flexDirection: 'row',
@@ -571,7 +571,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   changeBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: colors.inkDark,
+    color: colors.onAccent,
   },
   divider: {
     height: 1,

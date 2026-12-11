@@ -14,6 +14,7 @@ export const AppColors = {
   tertiaryText: '#78817B',
   pureWhite: '#FFFFFF',
   inkDark: '#070908',
+  onAccent: '#070908',
 
   // Signature Tactical Accents (from reference video)
   signalLime: '#5CEBA4',
