@@ -348,7 +348,19 @@ export const MapScreen: React.FC = () => {
                   </Text>
                 </View>
                 <StatusBadge
-                  label={`${isId ? 'Yakin' : 'Confidence'}: ${getHotspotConfidenceLabel(selectedHotspot.confidence, isId)}`}
+                  label={`${isId ? 'Yakin' : 'Conf'}: ${
+                    selectedHotspot.confidence === 'high'
+                      ? isId
+                        ? 'Tinggi'
+                        : 'High'
+                      : selectedHotspot.confidence === 'nominal'
+                        ? isId
+                          ? 'Sedang'
+                          : 'Med'
+                        : isId
+                          ? 'Rendah'
+                          : 'Low'
+                  }`}
                   color={getHotspotStatusColor(selectedHotspot.confidence)}
                   showDot={false}
                 />

@@ -290,6 +290,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   titleRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 10,

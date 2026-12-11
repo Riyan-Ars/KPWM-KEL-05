@@ -390,7 +390,19 @@ export const HomeScreen: React.FC = () => {
                     </Text>
                   </View>
                   <StatusBadge
-                    label={`${isId ? 'Yakin' : 'Confidence'}: ${getHotspotConfidenceLabel(hs.confidence, isId)}`}
+                    label={`${isId ? 'Yakin' : 'Conf'}: ${
+                      hs.confidence === 'high'
+                        ? isId
+                          ? 'Tinggi'
+                          : 'High'
+                        : hs.confidence === 'nominal'
+                          ? isId
+                            ? 'Sedang'
+                            : 'Med'
+                          : isId
+                            ? 'Rendah'
+                            : 'Low'
+                    }`}
                     color={confColor}
                     showDot={false}
                   />

@@ -7,6 +7,7 @@ import {
   LayoutChangeEvent,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -862,15 +863,6 @@ export const AppNavScaffold: React.FC = () => {
 
         <View style={styles.mobileTopRight}>
           <TouchableOpacity
-            style={styles.mobileSearchBtn}
-            onPress={() => setLocationModalVisible(true)}
-            hitSlop={6}
-            accessibilityLabel={strings.locationSearchPlaceholder}
-          >
-            <Ionicons name="search-outline" size={15} color={colors.secondaryText} />
-          </TouchableOpacity>
-
-          <TouchableOpacity
             style={styles.mobileIconChip}
             onPress={() => setLocale(locale === 'id' ? 'en' : 'id')}
             hitSlop={6}
@@ -906,7 +898,12 @@ export const AppNavScaffold: React.FC = () => {
       </View>
 
       {/* Mobile Live KPI Ribbon */}
-      <View style={styles.mobileKpiRibbon}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.mobileKpiRibbon}
+        contentContainerStyle={styles.mobileKpiRibbonInner}
+      >
         <TouchableOpacity
           style={styles.mobileRibbonChip}
           onPress={() => setCurrentTab(1)}
@@ -993,7 +990,7 @@ export const AppNavScaffold: React.FC = () => {
             </Text>
           </View>
         )}
-      </View>
+      </ScrollView>
 
       {renderScreens()}
 
@@ -1453,27 +1450,28 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     minHeight: 44,
   },
   mobileKpiRibbon: {
+    flexGrow: 0,
     backgroundColor: colors.bgCanvas,
     borderBottomWidth: 1,
     borderBottomColor: colors.hairlineBorder,
+  },
+  mobileKpiRibbonInner: {
     paddingHorizontal: 12,
     paddingVertical: 7,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 6,
+    gap: 8,
   },
   mobileRibbonChip: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: 5,
     backgroundColor: colors.surfaceCard,
     borderWidth: 1,
     borderColor: colors.hairlineBorder,
     borderRadius: 12,
-    paddingHorizontal: 6,
+    paddingHorizontal: 10,
     paddingVertical: 5,
     minHeight: 36,
   },
