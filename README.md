@@ -1,6 +1,14 @@
 # FIREGUARD
 
-Aplikasi pemantauan titik api, kualitas udara, cuaca, dan peringatan dini untuk wilayah Indonesia. Dibangun menggunakan React Native (Expo) untuk Android, iOS, dan Web, serta API gateway berbasis Express dan TypeScript.
+FIREGUARD adalah aplikasi pemantauan risiko kebakaran hutan/lahan dan kualitas udara untuk wilayah Indonesia. Aplikasi ini menggabungkan data titik panas (hotspot) satelit, indeks kualitas udara, kondisi cuaca, dan peringatan dini ke dalam satu antarmuka lintas platform (Android, iOS, dan Web) dengan dukungan bahasa Indonesia dan Inggris serta tema terang/gelap.
+
+## Fungsi Utama
+
+- **Ringkasan Kondisi Sekitar (`Home`)** — Menampilkan status risiko wilayah (Aman, Waspada, atau Bahaya) berdasarkan jumlah titik panas dalam radius pantau dan indeks kualitas udara (US EPA AQI), lengkap dengan rekomendasi tindakan kesehatan/keselamatan, kondisi angin, suhu, serta daftar titik api terdekat.
+- **Peta Interaktif (`Peta`)** — Memetakan sebaran titik panas aktif di seluruh Indonesia beserta lapisan indeks kualitas udara kota-kota besar, filter tingkat kepercayaan (`Tinggi`, `Sedang`, `Radius`), kompas arah angin, dan detail koordinat serta daya radiasi api (FRP) per titik.
+- **Pemantauan Kualitas Udara (`Udara`)** — Menyajikan skor US EPA AQI, konsentrasi polutan (PM2.5, PM10, NO2, CO, O3, SO2 sesuai ketersediaan data), skala kategori AQI, serta grafik prakiraan AQI per jam untuk 16 jam ke depan.
+- **Peringatan Dini (`Peringatan`)** — Mengelola notifikasi ancaman titik api terdekat dan penurunan kualitas udara dengan filter kategori, status baca, serta pintasan langsung ke lokasi titik api di peta.
+- **Konfigurasi Lokasi & Radius (`Pengaturan`)** — Mendukung pemilihan kota di Indonesia maupun deteksi GPS perangkat, pengaturan radius peringatan (15–150 km), preferensi notifikasi, serta pergantian tema dan bahasa.
 
 ## Struktur Proyek
 
