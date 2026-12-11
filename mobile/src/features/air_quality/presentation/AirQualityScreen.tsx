@@ -8,8 +8,8 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { AppColors, withAlpha } from '../../../core/theme/colors';
-import { AppTypography } from '../../../core/theme/typography';
+import { withAlpha } from '../../../core/theme/colors';
+import { useAppTheme, useThemeStyles, type ThemeColors } from '../../../core/theme/AppThemeContext';
 import { DateFormatters } from '../../../core/utils/dateFormatters';
 import { useFireguard } from '../../../state/FireguardContext';
 import {
@@ -27,6 +27,8 @@ import { StatusBadge } from '../../shared/widgets/StatusBadge';
 import { AqiTrendChart } from './AqiTrendChart';
 
 export const AirQualityScreen: React.FC = () => {
+  const { colors, typography } = useAppTheme();
+  const styles = useThemeStyles(createStyles);
   const {
     locale,
     strings,
@@ -44,7 +46,7 @@ export const AirQualityScreen: React.FC = () => {
   if (airQualityLoading && !airQuality) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color={AppColors.signalLime} />
+        <ActivityIndicator size="large" color={colors.signalLime} />
       </View>
     );
   }
@@ -52,7 +54,7 @@ export const AirQualityScreen: React.FC = () => {
   if (airQualityError && !airQuality) {
     return (
       <View style={styles.center}>
-        <Text style={AppTypography.bodyMedium}>
+        <Text style={typography.bodyMedium}>
           {isId ? 'Gagal memuat kualitas udara:' : 'Error loading air quality:'}{' '}
           {airQualityError}
         </Text>
@@ -66,16 +68,16 @@ export const AirQualityScreen: React.FC = () => {
   const aqiLabel = getAqiCategoryLabel(airQuality.usAqi, isId);
   const pm25Status =
     airQuality.pm2_5 > 55
-      ? { label: isId ? 'Tinggi' : 'High', color: AppColors.emberVermilion }
+      ? { label: isId ? 'Tinggi' : 'High', color: colors.emberVermilion }
       : airQuality.pm2_5 > 25
-        ? { label: isId ? 'Sedang' : 'Moderate', color: AppColors.amberGold }
-        : { label: isId ? 'Baik' : 'Good', color: AppColors.signalLime };
+        ? { label: isId ? 'Sedang' : 'Moderate', color: colors.amberGold }
+        : { label: isId ? 'Baik' : 'Good', color: colors.signalLime };
 
   // Hanya polutan yang benar-benar dikirim API; status hanya bila ada ambang yang jelas.
   const levelOf = (value: number, high: number) =>
     value > high
-      ? { label: isId ? 'Tinggi' : 'High', color: AppColors.amberGold }
-      : { label: isId ? 'Baik' : 'Good', color: AppColors.signalLime };
+      ? { label: isId ? 'Tinggi' : 'High', color: colors.amberGold }
+      : { label: isId ? 'Baik' : 'Good', color: colors.signalLime };
   const pollutants: {
     code: string;
     title: string;
@@ -134,7 +136,7 @@ export const AirQualityScreen: React.FC = () => {
           {/* Page Title */}
           <View style={styles.pageHeader}>
             <View style={{ flex: 1 }}>
-              <Text style={AppTypography.pageTitle}>
+              <Text style={typography.pageTitle}>
                 {isId ? 'Kualitas Udara' : 'Air Quality'}
               </Text>
               <Text style={styles.pageSub}>
@@ -188,7 +190,7 @@ export const AirQualityScreen: React.FC = () => {
                   <Text style={styles.cardHeading}>
                     {isId ? 'Perkiraan AQI per jam' : 'Hourly AQI forecast'}
                   </Text>
-                  <Text style={AppTypography.bodySmall}>{strings.aqiNext16Hours}</Text>
+                  <Text style={typography.bodySmall}>{strings.aqiNext16Hours}</Text>
                 </View>
                 <View style={{ height: 14 }} />
                 <AqiTrendChart points={airQuality.hourlyForecast} />
@@ -239,7 +241,7 @@ export const AirQualityScreen: React.FC = () => {
                         showDot={false}
                       />
                     </View>
-                    <Text style={[AppTypography.bodySmall, styles.recDesc]}>
+                    <Text style={[typography.bodySmall, styles.recDesc]}>
                       {rec.description}
                     </Text>
                   </View>
@@ -264,7 +266,10 @@ const PollutantSlot: React.FC<{
   status?: string;
   color?: string;
   isWide?: boolean;
-}> = ({ code, title, value, status, color, isWide }) => (
+}> = ({ code, title, value, status, color, isWide }) => {
+  const { colors } = useAppTheme();
+  const styles = useThemeStyles(createStyles);
+  return (
   <View style={[styles.slotCard, isWide && styles.slotCardWide]}>
     <View style={styles.rowBetween}>
       <Text style={styles.slotCode}>{code}</Text>
@@ -279,16 +284,17 @@ const PollutantSlot: React.FC<{
       {title}
     </Text>
   </View>
-);
+  );
+};
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: AppColors.bgPrimary,
+    backgroundColor: colors.bgPrimary,
   },
   center: {
     flex: 1,
-    backgroundColor: AppColors.bgPrimary,
+    backgroundColor: colors.bgPrimary,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 20,
@@ -311,7 +317,7 @@ const styles = StyleSheet.create({
   pageSub: {
     marginTop: 3,
     fontSize: 12,
-    color: AppColors.secondaryText,
+    color: colors.secondaryText,
     fontVariant: ['tabular-nums'],
   },
   heroTop: {
@@ -332,13 +338,13 @@ const styles = StyleSheet.create({
   heroMeta: {
     marginTop: 6,
     fontSize: 13,
-    color: AppColors.secondaryText,
+    color: colors.secondaryText,
     fontVariant: ['tabular-nums'],
   },
   adviceSource: {
     marginTop: 6,
     fontSize: 12,
-    color: AppColors.secondaryText,
+    color: colors.secondaryText,
   },
   heroSplit: {
     width: '100%',
@@ -378,7 +384,7 @@ const styles = StyleSheet.create({
   adviceText: {
     flex: 1,
     fontSize: 12.5,
-    color: AppColors.primaryText,
+    color: colors.primaryText,
     lineHeight: 18,
   },
   gap16: {
@@ -393,7 +399,7 @@ const styles = StyleSheet.create({
   cardHeading: {
     fontSize: 15,
     fontWeight: '700',
-    color: AppColors.primaryText,
+    color: colors.primaryText,
   },
   grid: {
     flexDirection: 'row',
@@ -403,10 +409,10 @@ const styles = StyleSheet.create({
   },
   slotCard: {
     width: '48.6%',
-    backgroundColor: AppColors.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
+    borderColor: colors.hairlineBorder,
     padding: 12,
   },
   slotCardWide: {
@@ -415,7 +421,7 @@ const styles = StyleSheet.create({
   slotCode: {
     fontSize: 11,
     fontWeight: '700',
-    color: AppColors.secondaryText,
+    color: colors.secondaryText,
   },
   slotBadge: {
     borderRadius: 999,
@@ -430,26 +436,26 @@ const styles = StyleSheet.create({
     marginTop: 8,
     fontSize: 17,
     fontWeight: '700',
-    color: AppColors.primaryText,
+    color: colors.primaryText,
     fontVariant: ['tabular-nums'],
   },
   slotTitle: {
     marginTop: 2,
     fontSize: 11,
-    color: AppColors.tertiaryText,
+    color: colors.tertiaryText,
   },
   recTile: {
-    backgroundColor: AppColors.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
+    borderColor: colors.hairlineBorder,
     padding: 13,
   },
   recTitle: {
     flex: 1,
     fontSize: 13,
     fontWeight: '700',
-    color: AppColors.primaryText,
+    color: colors.primaryText,
   },
   recDesc: {
     marginTop: 4,
@@ -457,7 +463,7 @@ const styles = StyleSheet.create({
   },
   disclaimerFoot: {
     fontSize: 11,
-    color: AppColors.tertiaryText,
+    color: colors.tertiaryText,
     lineHeight: 16,
     paddingHorizontal: 4,
   },

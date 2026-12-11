@@ -9,7 +9,8 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { AppColors, withAlpha } from '../../../core/theme/colors';
+import { withAlpha } from '../../../core/theme/colors';
+import { useAppTheme, useThemeStyles, type ThemeColors } from '../../../core/theme/AppThemeContext';
 import { DateFormatters } from '../../../core/utils/dateFormatters';
 import { GeoUtils } from '../../../core/utils/geoUtils';
 import { useFireguard } from '../../../state/FireguardContext';
@@ -31,23 +32,26 @@ import { CompassRoseDial } from '../../shared/widgets/TelemetryGauges';
 import { getWindDirectionLabel } from '../../weather/data/weatherModel';
 import { LeafletMapView, MapCommand, RegionalAqiPoint } from './LeafletMapView';
 
-const DetailRow: React.FC<{ label: string; value: string }> = ({ label, value }) => (
-  <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
-    <Text style={{ flex: 1, fontSize: 12.5, color: AppColors.secondaryText }}>{label}</Text>
-    <Text
-      style={{
-        flexShrink: 1,
-        fontSize: 13,
-        fontWeight: '600',
-        color: AppColors.primaryText,
-        textAlign: 'right',
-        fontVariant: ['tabular-nums'],
-      }}
-    >
-      {value}
-    </Text>
-  </View>
-);
+const DetailRow: React.FC<{ label: string; value: string }> = ({ label, value }) => {
+  const { colors } = useAppTheme();
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+      <Text style={{ flex: 1, fontSize: 12.5, color: colors.secondaryText }}>{label}</Text>
+      <Text
+        style={{
+          flexShrink: 1,
+          fontSize: 13,
+          fontWeight: '600',
+          color: colors.primaryText,
+          textAlign: 'right',
+          fontVariant: ['tabular-nums'],
+        }}
+      >
+        {value}
+      </Text>
+    </View>
+  );
+};
 
 type MapFilter = 'all' | 'highConfidenceOnly' | 'mediumConfidence' | 'within50km';
 
@@ -70,6 +74,8 @@ const REGIONAL_AQI_POINTS: readonly RegionalAqiPoint[] = [
 ];
 
 export const MapScreen: React.FC = () => {
+  const { colors, mode } = useAppTheme();
+  const styles = useThemeStyles(createStyles);
   const {
     strings,
     selectedLocation,
@@ -77,6 +83,8 @@ export const MapScreen: React.FC = () => {
     alertRadiusKm,
     weather,
     refreshAll,
+    focusedHotspot,
+    clearFocusedHotspot,
   } = useFireguard();
 
   const { width } = useWindowDimensions();
@@ -148,6 +156,21 @@ export const MapScreen: React.FC = () => {
     setMapCommand({ id: Date.now(), lat, lon, zoom });
   };
 
+  useEffect(() => {
+    if (!focusedHotspot) return;
+    setFilter('all');
+    setShowHotspots(true);
+    setSelectedAqiPoint(null);
+    setSelectedHotspot(focusedHotspot);
+    setMapCommand({
+      id: Date.now(),
+      lat: focusedHotspot.latitude,
+      lon: focusedHotspot.longitude,
+      zoom: 11,
+    });
+    clearFocusedHotspot();
+  }, [focusedHotspot, clearFocusedHotspot]);
+
   return (
     <View style={styles.root}>
       {/* Operations Filter & Switch Bar */}
@@ -193,8 +216,8 @@ export const MapScreen: React.FC = () => {
             <Switch
               value={showHotspots}
               onValueChange={setShowHotspots}
-              trackColor={{ false: '#2A2D35', true: AppColors.signalLime }}
-              thumbColor={AppColors.pureWhite}
+              trackColor={{ false: colors.surfaceNested, true: colors.signalLime }}
+              thumbColor={colors.pureWhite}
             />
           </View>
 
@@ -203,8 +226,8 @@ export const MapScreen: React.FC = () => {
             <Switch
               value={showAirQuality}
               onValueChange={setShowAirQuality}
-              trackColor={{ false: '#2A2D35', true: AppColors.signalLime }}
-              thumbColor={AppColors.pureWhite}
+              trackColor={{ false: colors.surfaceNested, true: colors.signalLime }}
+              thumbColor={colors.pureWhite}
             />
           </View>
         </ScrollView>
@@ -221,6 +244,7 @@ export const MapScreen: React.FC = () => {
           hotspots={filteredHotspots}
           selectedHotspotId={selectedHotspot?.id ?? null}
           regionalAqiPoints={regionalPoints}
+          themeMode={mode}
           mapCommand={mapCommand}
           onSelectHotspot={(hs) => {
             setSelectedHotspot(hs);
@@ -256,7 +280,7 @@ export const MapScreen: React.FC = () => {
               onPress={() => sendCamera(-2.0, 118.0, 4)}
               accessibilityLabel={strings.mapGlobalReset}
             >
-              <Ionicons name="globe-outline" size={18} color={AppColors.primaryText} />
+              <Ionicons name="globe-outline" size={18} color={colors.primaryText} />
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.toolBtn}
@@ -265,14 +289,14 @@ export const MapScreen: React.FC = () => {
               }
               accessibilityLabel={strings.mapMyLocation}
             >
-              <Ionicons name="locate" size={18} color={AppColors.signalLime} />
+              <Ionicons name="locate" size={18} color={colors.signalLime} />
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.toolBtn}
               onPress={() => refreshAll()}
               accessibilityLabel={strings.mapRefresh}
             >
-              <Ionicons name="refresh" size={17} color={AppColors.secondaryText} />
+              <Ionicons name="refresh" size={17} color={colors.secondaryText} />
             </TouchableOpacity>
           </View>
         ) : null}
@@ -281,15 +305,15 @@ export const MapScreen: React.FC = () => {
         {!selectedHotspot && !selectedAqiPoint && (
           <View style={styles.legendFloating} pointerEvents="none">
             <View style={styles.legendRow}>
-              <View style={[styles.legendDot, { backgroundColor: AppColors.hotspotHigh }]} />
+              <View style={[styles.legendDot, { backgroundColor: colors.hotspotHigh }]} />
               <Text style={styles.legendText}>{isId ? 'Tinggi' : 'High'}</Text>
-              <View style={[styles.legendDot, { backgroundColor: AppColors.hotspotNominal }]} />
+              <View style={[styles.legendDot, { backgroundColor: colors.hotspotNominal }]} />
               <Text style={styles.legendText}>{isId ? 'Sedang' : 'Medium'}</Text>
-              <View style={[styles.legendDot, { backgroundColor: AppColors.hotspotLow }]} />
+              <View style={[styles.legendDot, { backgroundColor: colors.hotspotLow }]} />
               <Text style={styles.legendText}>{isId ? 'Rendah' : 'Low'}</Text>
             </View>
             <Text style={styles.legendMeta} numberOfLines={1}>
-              {formatLocationDisplayName(selectedLocation)} â€¢ Â© OSM â€¢ NASA FIRMS
+              {formatLocationDisplayName(selectedLocation)} • © OSM • NASA FIRMS
             </Text>
           </View>
         )}
@@ -303,8 +327,8 @@ export const MapScreen: React.FC = () => {
           >
             <EditorialCard
               padding={16}
-              backgroundColor="rgba(23, 25, 29, 0.96)"
-              borderColor={AppColors.hairlineBorderStrong}
+              backgroundColor={withAlpha(colors.surfaceCard, 0.96)}
+              borderColor={colors.hairlineBorderStrong}
             >
               {!isDesktopHud && <View style={styles.sheetHandle} />}
               <View style={styles.hudHeader}>
@@ -335,7 +359,7 @@ export const MapScreen: React.FC = () => {
                   accessibilityRole="button"
                   accessibilityLabel={isId ? 'Tutup' : 'Close'}
                 >
-                  <Ionicons name="close" size={18} color={AppColors.secondaryText} />
+                  <Ionicons name="close" size={18} color={colors.secondaryText} />
                 </TouchableOpacity>
               </View>
 
@@ -357,12 +381,12 @@ export const MapScreen: React.FC = () => {
                 />
                 <DetailRow
                   label={isId ? 'Satelit' : 'Satellite'}
-                  value={`${selectedHotspot.satellite} â€¢ ${selectedHotspot.instrument}`}
+                  value={`${selectedHotspot.satellite} • ${selectedHotspot.instrument}`}
                 />
               </View>
 
               <View style={styles.hudAmberBanner}>
-                <Ionicons name="information-circle-outline" size={16} color={AppColors.amberGold} />
+                <Ionicons name="information-circle-outline" size={16} color={colors.amberGold} />
                 <Text style={styles.hudAmberText}>
                   {strings.satelliteDisclaimer}
                 </Text>
@@ -380,8 +404,8 @@ export const MapScreen: React.FC = () => {
           >
             <EditorialCard
               padding={16}
-              backgroundColor="rgba(23, 25, 29, 0.96)"
-              borderColor={AppColors.hairlineBorderStrong}
+              backgroundColor={withAlpha(colors.surfaceCard, 0.96)}
+              borderColor={colors.hairlineBorderStrong}
             >
               {!isDesktopHud && <View style={styles.sheetHandle} />}
               <View style={styles.hudHeader}>
@@ -398,7 +422,7 @@ export const MapScreen: React.FC = () => {
                   hitSlop={10}
                   style={styles.closeBtn}
                 >
-                  <Ionicons name="close" size={16} color={AppColors.secondaryText} />
+                  <Ionicons name="close" size={16} color={colors.secondaryText} />
                 </TouchableOpacity>
               </View>
 
@@ -422,15 +446,15 @@ export const MapScreen: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: AppColors.bgPrimary,
+    backgroundColor: colors.bgPrimary,
   },
   opsBar: {
-    backgroundColor: AppColors.bgCanvas,
+    backgroundColor: colors.bgCanvas,
     borderBottomWidth: 1,
-    borderBottomColor: AppColors.hairlineBorder,
+    borderBottomColor: colors.hairlineBorder,
     paddingVertical: 9,
   },
   opsBarInner: {
@@ -442,49 +466,49 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: AppColors.surfaceCard,
+    backgroundColor: colors.surfaceCard,
     borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
+    borderColor: colors.hairlineBorder,
     borderRadius: 999,
     paddingLeft: 14,
     paddingRight: 8,
     minHeight: 44,
   },
   countPillActive: {
-    backgroundColor: AppColors.pureWhite,
-    borderColor: AppColors.pureWhite,
+    backgroundColor: colors.signalLime,
+    borderColor: colors.signalLime,
   },
   countPillLabel: {
     fontSize: 12,
     fontWeight: '600',
-    color: AppColors.secondaryText,
+    color: colors.secondaryText,
   },
   countPillLabelActive: {
-    color: AppColors.inkDark,
+    color: colors.inkDark,
     fontWeight: '700',
   },
   countBadge: {
-    backgroundColor: AppColors.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 999,
     paddingHorizontal: 6,
     paddingVertical: 1.5,
   },
   countBadgeActive: {
-    backgroundColor: 'rgba(12, 13, 15, 0.12)',
+    backgroundColor: withAlpha(colors.inkDark, 0.12),
   },
   countBadgeText: {
     fontSize: 12,
     fontWeight: '700',
-    color: AppColors.secondaryText,
+    color: colors.secondaryText,
     fontVariant: ['tabular-nums'],
   },
   countBadgeTextActive: {
-    color: AppColors.inkDark,
+    color: colors.inkDark,
   },
   barDivider: {
     width: 1,
     height: 20,
-    backgroundColor: AppColors.hairlineBorderStrong,
+    backgroundColor: colors.hairlineBorderStrong,
     marginHorizontal: 4,
   },
   toggleItem: {
@@ -496,7 +520,7 @@ const styles = StyleSheet.create({
   toggleLabel: {
     fontSize: 13,
     fontWeight: '500',
-    color: AppColors.secondaryText,
+    color: colors.secondaryText,
   },
   mapContainer: {
     flex: 1,
@@ -511,10 +535,10 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 14,
     bottom: 18,
-    backgroundColor: 'rgba(20, 22, 26, 0.94)',
+    backgroundColor: colors.surfaceCard,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: AppColors.hairlineBorderStrong,
+    borderColor: colors.hairlineBorderStrong,
     padding: 4,
     gap: 4,
   },
@@ -530,10 +554,10 @@ const styles = StyleSheet.create({
     left: 14,
     bottom: 18,
     maxWidth: 265,
-    backgroundColor: 'rgba(20, 22, 26, 0.92)',
+    backgroundColor: colors.surfaceCard,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
+    borderColor: colors.hairlineBorder,
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
@@ -550,13 +574,13 @@ const styles = StyleSheet.create({
   legendText: {
     fontSize: 12,
     fontWeight: '600',
-    color: AppColors.primaryText,
+    color: colors.primaryText,
     marginRight: 4,
   },
   legendMeta: {
     marginTop: 4,
     fontSize: 11.5,
-    color: AppColors.secondaryText,
+    color: colors.secondaryText,
   },
   hudLeftFloating: {
     position: 'absolute',
@@ -574,7 +598,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 4,
     borderRadius: 2,
-    backgroundColor: AppColors.hairlineBorderStrong,
+    backgroundColor: colors.hairlineBorderStrong,
     alignSelf: 'center',
     marginBottom: 10,
   },
@@ -586,19 +610,19 @@ const styles = StyleSheet.create({
   hudCode: {
     fontSize: 14,
     fontWeight: '700',
-    color: AppColors.primaryText,
+    color: colors.primaryText,
     fontVariant: ['tabular-nums'],
   },
   hudSub: {
     marginTop: 1,
     fontSize: 12,
-    color: AppColors.secondaryText,
+    color: colors.secondaryText,
   },
   closeBtn: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: AppColors.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -606,7 +630,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: AppColors.hairlineBorder,
+    borderTopColor: colors.hairlineBorder,
     gap: 8,
   },
   mobileHudGrid: {
@@ -616,29 +640,29 @@ const styles = StyleSheet.create({
   },
   mobileHudTile: {
     flex: 1,
-    backgroundColor: AppColors.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
+    borderColor: colors.hairlineBorder,
     padding: 10,
   },
   mobileHudLabel: {
     fontSize: 12,
     fontWeight: '600',
-    color: AppColors.secondaryText,
+    color: colors.secondaryText,
   },
   mobileHudVal: {
     marginTop: 3,
     fontSize: 15,
     fontWeight: '700',
-    color: AppColors.primaryText,
+    color: colors.primaryText,
     fontVariant: ['tabular-nums'],
   },
   hudAmberBanner: {
     marginTop: 10,
-    backgroundColor: withAlpha(AppColors.amberGold, 0.09),
+    backgroundColor: withAlpha(colors.amberGold, 0.09),
     borderWidth: 1,
-    borderColor: withAlpha(AppColors.amberGold, 0.25),
+    borderColor: withAlpha(colors.amberGold, 0.25),
     borderRadius: 10,
     padding: 9,
     flexDirection: 'row',
@@ -648,7 +672,7 @@ const styles = StyleSheet.create({
   hudAmberText: {
     flex: 1,
     fontSize: 12,
-    color: AppColors.secondaryText,
+    color: colors.secondaryText,
     lineHeight: 17,
   },
 });

@@ -1,53 +1,53 @@
 export const AppColors = {
-  // Neutral Charcoal Matte Palette
-  bgCanvas: '#0C0D0F',
-  bgPrimary: '#111215',
-  surfaceCard: '#17191D',
-  surfaceElevated: '#1F2228',
-  surfaceNested: '#252830',
+  // Restrained green-black surfaces inspired by the signal-green reference.
+  bgCanvas: '#070908',
+  bgPrimary: '#0A0C0B',
+  surfaceCard: '#0E110F',
+  surfaceElevated: '#141816',
+  surfaceNested: '#191E1B',
   hairlineBorder: 'rgba(255, 255, 255, 0.07)',
-  hairlineBorderStrong: 'rgba(255, 255, 255, 0.14)',
+  hairlineBorderStrong: 'rgba(255, 255, 255, 0.13)',
 
   // Text Hierarchy (Pure Neutral Silver/Gray)
-  primaryText: '#F3F4F6',
-  secondaryText: '#9CA3AF',
-  tertiaryText: '#8A92A0', // â‰¥4.5:1 di atas surfaceCard/surfaceElevated
+  primaryText: '#F4F6F5',
+  secondaryText: '#A0A8A3',
+  tertiaryText: '#78817B',
   pureWhite: '#FFFFFF',
-  inkDark: '#0C0D0F',
+  inkDark: '#070908',
 
   // Signature Tactical Accents (from reference video)
-  signalLime: '#4ADE80',      // Active toggles, speedometer arc, Safe/Normal
-  amberGold: '#F59E0B',       // Liquid gauge fill, Caution banner, Moderate/High
-  emberVermilion: '#F05252',  // Critical badge, compass needle, High hotspot
-  skyCyan: '#38BDF8',         // Info / Wind / Secondary telemetry
+  signalLime: '#5CEBA4',
+  amberGold: '#D9B45B',
+  emberVermilion: '#E47868',
+  skyCyan: '#5CEBA4',
 
   // Semantic aliases (backward-compatible across existing components)
-  emerald: '#4ADE80',
-  amber: '#F59E0B',
-  primaryForest: '#4ADE80',
-  deepForest: '#0C0D0F',
-  forestSurface: '#1F2228',
-  forestHighlight: '#86EFAC',
-  warmOffWhite: '#111215',
-  alertOrange: '#F59E0B',
+  emerald: '#5CEBA4',
+  amber: '#D9B45B',
+  primaryForest: '#5CEBA4',
+  deepForest: '#070908',
+  forestSurface: '#141816',
+  forestHighlight: '#9AF2C2',
+  warmOffWhite: '#0A0C0B',
+  alertOrange: '#D9B45B',
   borderSubtle: 'rgba(255, 255, 255, 0.07)',
-  cardBg: '#17191D',
-  barBg: '#0C0D0F',
+  cardBg: '#0E110F',
+  barBg: '#070908',
   dividerColor: 'rgba(255, 255, 255, 0.07)',
 
   // Environmental Status Categories
-  statusGood: '#4ADE80',
-  statusModerate: '#F59E0B',
-  statusUnhealthySensitive: '#FB923C',
-  statusUnhealthy: '#F05252',
-  statusVeryUnhealthy: '#E11D48',
-  statusHazardous: '#BE123C',
+  statusGood: '#5CEBA4',
+  statusModerate: '#D9B45B',
+  statusUnhealthySensitive: '#DA9450',
+  statusUnhealthy: '#E47868',
+  statusVeryUnhealthy: '#A98BD4',
+  statusHazardous: '#D95D55',
 
   // Satellite Hotspot confidence
-  hotspotHigh: '#F05252',
-  hotspotNominal: '#F59E0B',
-  hotspotLow: '#4ADE80',
-  hotspotRadarBlue: '#38BDF8',
+  hotspotHigh: '#E47868',
+  hotspotNominal: '#D9B45B',
+  hotspotLow: '#5CEBA4',
+  hotspotRadarBlue: '#5CEBA4',
 } as const;
 
 export function withAlpha(hex: string, alpha: number): string {

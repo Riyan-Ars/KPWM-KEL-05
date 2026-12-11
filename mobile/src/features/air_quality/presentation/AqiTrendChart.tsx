@@ -10,7 +10,8 @@ import Svg, {
   Stop,
   Text as SvgText,
 } from 'react-native-svg';
-import { AppColors } from '../../../core/theme/colors';
+import { withAlpha } from '../../../core/theme/colors';
+import { useAppTheme } from '../../../core/theme/AppThemeContext';
 import { DateFormatters } from '../../../core/utils/dateFormatters';
 import { HourlyAqiPoint } from '../data/airQualityModel';
 
@@ -19,6 +20,7 @@ interface AqiTrendChartProps {
 }
 
 export const AqiTrendChart: React.FC<AqiTrendChartProps> = ({ points }) => {
+  const { colors } = useAppTheme();
   const [width, setWidth] = useState<number>(300);
   const sliced = useMemo(() => points.slice(0, 16), [points]);
 
@@ -77,7 +79,7 @@ export const AqiTrendChart: React.FC<AqiTrendChartProps> = ({ points }) => {
   if (!chart) {
     return (
       <View style={styles.empty}>
-        <Text style={styles.emptyText}>No forecast data available</Text>
+        <Text style={[styles.emptyText, { color: colors.secondaryText }]}>No forecast data available</Text>
       </View>
     );
   }
@@ -87,8 +89,8 @@ export const AqiTrendChart: React.FC<AqiTrendChartProps> = ({ points }) => {
       <Svg width={width} height={height}>
         <Defs>
           <LinearGradient id="aqiGrad" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0%" stopColor={AppColors.signalLime} stopOpacity="0.22" />
-            <Stop offset="100%" stopColor={AppColors.signalLime} stopOpacity="0.01" />
+            <Stop offset="0%" stopColor={colors.signalLime} stopOpacity="0.22" />
+            <Stop offset="100%" stopColor={colors.signalLime} stopOpacity="0.01" />
           </LinearGradient>
         </Defs>
 
@@ -102,14 +104,14 @@ export const AqiTrendChart: React.FC<AqiTrendChartProps> = ({ points }) => {
                 y1={y}
                 x2={width - padRight}
                 y2={y}
-                stroke="rgba(255, 255, 255, 0.08)"
+                stroke={colors.hairlineBorderStrong}
                 strokeWidth={1}
               />
               <SvgText
                 x={2}
                 y={y + 3}
                 fontSize={9.5}
-                fill={AppColors.secondaryText}
+                fill={colors.secondaryText}
               >
                 {String(tick)}
               </SvgText>
@@ -125,7 +127,7 @@ export const AqiTrendChart: React.FC<AqiTrendChartProps> = ({ points }) => {
             width={chart.barW}
             height={c.barH}
             rx={2}
-            fill="rgba(74, 222, 128, 0.14)"
+            fill={withAlpha(colors.signalLime, 0.14)}
           />
         ))}
 
@@ -133,7 +135,7 @@ export const AqiTrendChart: React.FC<AqiTrendChartProps> = ({ points }) => {
         <Path
           d={chart.linePath}
           fill="none"
-          stroke={AppColors.signalLime}
+          stroke={colors.signalLime}
           strokeWidth={2}
           strokeLinecap="round"
         />
@@ -142,12 +144,12 @@ export const AqiTrendChart: React.FC<AqiTrendChartProps> = ({ points }) => {
           if (idx % 4 !== 0) return null;
           return (
             <React.Fragment key={`lbl-${idx}`}>
-              <Circle cx={c.x} cy={c.y} r={2.5} fill={AppColors.signalLime} />
+              <Circle cx={c.x} cy={c.y} r={2.5} fill={colors.signalLime} />
               <SvgText
                 x={c.x}
                 y={height - 6}
                 fontSize={9.5}
-                fill={AppColors.secondaryText}
+                fill={colors.secondaryText}
                 textAnchor="middle"
               >
                 {DateFormatters.formatTime(c.point.time)}
@@ -172,6 +174,5 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 12,
-    color: AppColors.secondaryText,
   },
 });

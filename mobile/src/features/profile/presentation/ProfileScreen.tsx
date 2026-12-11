@@ -12,8 +12,8 @@ import {
   View,
 } from 'react-native';
 import { AppConfig } from '../../../core/config/appConfig';
-import { AppColors, withAlpha } from '../../../core/theme/colors';
-import { AppTypography } from '../../../core/theme/typography';
+import { withAlpha } from '../../../core/theme/colors';
+import { useAppTheme, useThemeStyles, type ThemeColors } from '../../../core/theme/AppThemeContext';
 import { DateFormatters } from '../../../core/utils/dateFormatters';
 import { useFireguard } from '../../../state/FireguardContext';
 import { EditorialCard } from '../../shared/widgets/EditorialCard';
@@ -21,6 +21,8 @@ import { LocationSelectorModal } from '../../shared/widgets/LocationSelectorModa
 import { StatusBadge } from '../../shared/widgets/StatusBadge';
 
 export const ProfileScreen: React.FC = () => {
+  const { colors, typography, mode, toggleMode } = useAppTheme();
+  const styles = useThemeStyles(createStyles);
   const {
     locale,
     setLocale,
@@ -119,10 +121,10 @@ export const ProfileScreen: React.FC = () => {
 
   const healthColor =
     backendStatus === 'online'
-      ? AppColors.emerald
+      ? colors.emerald
       : backendStatus === 'offline'
-        ? AppColors.amber
-        : AppColors.skyCyan;
+        ? colors.amber
+        : colors.skyCyan;
 
   const healthLabel =
     backendStatus === 'online'
@@ -172,7 +174,7 @@ export const ProfileScreen: React.FC = () => {
                     refreshAll();
                   }}
                 >
-                  <Ionicons name="refresh" size={16} color={AppColors.skyCyan} />
+                  <Ionicons name="refresh" size={16} color={colors.skyCyan} />
                   <Text style={styles.syncBtnText}>
                     {isId ? 'Segarkan' : 'Refresh'}
                   </Text>
@@ -188,8 +190,8 @@ export const ProfileScreen: React.FC = () => {
           <EditorialCard padding={16}>
             <View style={styles.zoneHeader}>
               <View style={{ flex: 1 }}>
-                <Text style={AppTypography.titleMedium}>{selectedLocation.name}</Text>
-                <Text style={[AppTypography.bodySmall, styles.tabularText]}>
+                <Text style={typography.titleMedium}>{selectedLocation.name}</Text>
+                <Text style={[typography.bodySmall, styles.tabularText]}>
                   {selectedLocation.region} • {selectedLocation.latitude.toFixed(4)}°,{' '}
                   {selectedLocation.longitude.toFixed(4)}°
                 </Text>
@@ -204,7 +206,7 @@ export const ProfileScreen: React.FC = () => {
                   <Ionicons
                     name="locate"
                     size={18}
-                    color={acquiringGps ? AppColors.tertiaryText : AppColors.skyCyan}
+                    color={acquiringGps ? colors.tertiaryText : colors.skyCyan}
                   />
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -216,7 +218,7 @@ export const ProfileScreen: React.FC = () => {
               </View>
             </View>
             <View style={styles.divider} />
-            <Text style={AppTypography.bodySmall}>
+            <Text style={typography.bodySmall}>
               {isId
                 ? 'GPS bersifat opsional. Pemantauan seluruh kota di Indonesia tetap aktif tanpa izin lokasi.'
                 : 'GPS is optional. Monitoring across all Indonesian cities remains fully functional without location permissions.'}
@@ -244,12 +246,12 @@ export const ProfileScreen: React.FC = () => {
               maximumValue={150}
               step={15}
               value={alertRadiusKm}
-              minimumTrackTintColor={AppColors.signalLime}
-              maximumTrackTintColor={AppColors.surfaceElevated}
-              thumbTintColor={AppColors.pureWhite}
+              minimumTrackTintColor={colors.signalLime}
+              maximumTrackTintColor={colors.surfaceElevated}
+              thumbTintColor={colors.pureWhite}
               onValueChange={setAlertRadiusKm}
             />
-            <Text style={AppTypography.bodySmall}>
+            <Text style={typography.bodySmall}>
               {isId
                 ? 'Titik api di luar radius ini tidak dihitung sebagai ancaman terdekat di ringkasan utama.'
                 : 'Thermal anomalies beyond this distance are excluded from local proximity risk counts.'}
@@ -263,7 +265,7 @@ export const ProfileScreen: React.FC = () => {
           <EditorialCard padding={16}>
             <View style={styles.langRow}>
               <View style={styles.langLabelRow}>
-                <Ionicons name="language" size={18} color={AppColors.skyCyan} />
+                <Ionicons name="language" size={18} color={colors.skyCyan} />
                 <Text style={styles.langTitle}>
                   {locale === 'id' ? 'Bahasa Indonesia (Default)' : 'English (US)'}
                 </Text>
@@ -291,6 +293,30 @@ export const ProfileScreen: React.FC = () => {
 
           <View style={styles.gap16} />
 
+          <SectionHeader title={isId ? 'Tampilan' : 'Appearance'} />
+          <EditorialCard padding={0}>
+            <View style={styles.switchRow}>
+              <View style={styles.themeLabelRow}>
+                <Ionicons name={mode === 'dark' ? 'moon-outline' : 'sunny-outline'} size={19} color={colors.signalLime} />
+                <View style={styles.switchTextCol}>
+                  <Text style={styles.switchTitle}>{isId ? 'Mode gelap' : 'Dark mode'}</Text>
+                  <Text style={styles.switchSub}>
+                    {isId ? 'Gunakan tema gelap FIREGUARD' : 'Use the dark FIREGUARD theme'}
+                  </Text>
+                </View>
+              </View>
+              <Switch
+                value={mode === 'dark'}
+                onValueChange={toggleMode}
+                trackColor={{ false: colors.surfaceNested, true: colors.signalLime }}
+                thumbColor={colors.pureWhite}
+                accessibilityLabel={isId ? 'Ganti mode terang atau gelap' : 'Toggle light or dark mode'}
+              />
+            </View>
+          </EditorialCard>
+
+          <View style={styles.gap16} />
+
           {/* Notification Preferences */}
           <SectionHeader
             title={isId ? 'Notifikasi' : 'Notifications'}
@@ -310,8 +336,8 @@ export const ProfileScreen: React.FC = () => {
               <Switch
                 value={notifyHotspots}
                 onValueChange={setNotifyHotspots}
-                trackColor={{ false: AppColors.surfaceElevated, true: AppColors.signalLime }}
-                thumbColor={AppColors.pureWhite}
+                trackColor={{ false: colors.surfaceElevated, true: colors.signalLime }}
+                thumbColor={colors.pureWhite}
               />
             </View>
             <View style={styles.dividerTight} />
@@ -329,8 +355,8 @@ export const ProfileScreen: React.FC = () => {
               <Switch
                 value={notifyAqi}
                 onValueChange={setNotifyAqi}
-                trackColor={{ false: AppColors.surfaceElevated, true: AppColors.signalLime }}
-                thumbColor={AppColors.pureWhite}
+                trackColor={{ false: colors.surfaceElevated, true: colors.signalLime }}
+                thumbColor={colors.pureWhite}
               />
             </View>
           </EditorialCard>
@@ -364,13 +390,13 @@ export const ProfileScreen: React.FC = () => {
             <Text style={styles.disclaimerHeading}>
               {isId ? 'Pernyataan Satelit' : 'Satellite Thermal Detection'}
             </Text>
-            <Text style={[AppTypography.bodySmall, { marginTop: 4 }]}>
+            <Text style={[typography.bodySmall, { marginTop: 4 }]}>
               {strings.satelliteDisclaimer}
             </Text>
             <Text style={[styles.disclaimerHeading, { marginTop: 12 }]}>
               {isId ? 'Pernyataan Kualitas Udara' : 'Air Quality Dispersion Model'}
             </Text>
-            <Text style={[AppTypography.bodySmall, { marginTop: 4 }]}>
+            <Text style={[typography.bodySmall, { marginTop: 4 }]}>
               {strings.airQualityDisclaimer}
             </Text>
           </EditorialCard>
@@ -389,21 +415,25 @@ export const ProfileScreen: React.FC = () => {
   );
 };
 
-const SectionHeader: React.FC<{ title: string }> = ({ title }) => (
-  <Text style={styles.sectionHeader}>{title}</Text>
-);
+const SectionHeader: React.FC<{ title: string }> = ({ title }) => {
+  const styles = useThemeStyles(createStyles);
+  return <Text style={styles.sectionHeader}>{title}</Text>;
+};
 
-const AttributionRow: React.FC<{ title: string; desc: string }> = ({ title, desc }) => (
-  <View>
-    <Text style={styles.attribTitle}>{title}</Text>
-    <Text style={styles.attribDesc}>{desc}</Text>
-  </View>
-);
+const AttributionRow: React.FC<{ title: string; desc: string }> = ({ title, desc }) => {
+  const styles = useThemeStyles(createStyles);
+  return (
+    <View>
+      <Text style={styles.attribTitle}>{title}</Text>
+      <Text style={styles.attribDesc}>{desc}</Text>
+    </View>
+  );
+};
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: AppColors.bgPrimary,
+    backgroundColor: colors.bgPrimary,
   },
   containerMax: {
     width: '100%',
@@ -419,7 +449,7 @@ const styles = StyleSheet.create({
   sectionHeader: {
     fontSize: 15,
     fontWeight: '700',
-    color: AppColors.primaryText,
+    color: colors.primaryText,
     marginBottom: 8,
   },
   healthRow: {
@@ -432,18 +462,18 @@ const styles = StyleSheet.create({
   healthTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: AppColors.primaryText,
+    color: colors.primaryText,
   },
   healthSub: {
     marginTop: 2,
     fontSize: 12.5,
     lineHeight: 18,
-    color: AppColors.secondaryText,
+    color: colors.secondaryText,
   },
   healthTime: {
     marginTop: 4,
     fontSize: 12,
-    color: AppColors.secondaryText,
+    color: colors.secondaryText,
     fontVariant: ['tabular-nums'],
   },
   healthActions: {
@@ -454,9 +484,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: AppColors.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
+    borderColor: colors.hairlineBorder,
     borderRadius: 8,
     paddingHorizontal: 12,
     minHeight: 44,
@@ -464,7 +494,7 @@ const styles = StyleSheet.create({
   syncBtnText: {
     fontSize: 13,
     fontWeight: '600',
-    color: AppColors.skyCyan,
+    color: colors.skyCyan,
   },
   tabularText: {
     fontVariant: ['tabular-nums'],
@@ -484,31 +514,31 @@ const styles = StyleSheet.create({
   langTitle: {
     fontSize: 13.5,
     fontWeight: '600',
-    color: AppColors.primaryText,
+    color: colors.primaryText,
   },
   segmentWrap: {
     flexDirection: 'row',
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
+    borderColor: colors.hairlineBorder,
     overflow: 'hidden',
   },
   segmentBtn: {
     paddingHorizontal: 16,
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: AppColors.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
   },
   segmentBtnActive: {
-    backgroundColor: AppColors.pureWhite,
+    backgroundColor: colors.signalLime,
   },
   segmentText: {
     fontSize: 13,
     fontWeight: '700',
-    color: AppColors.secondaryText,
+    color: colors.secondaryText,
   },
   segmentTextActive: {
-    color: AppColors.inkDark,
+    color: colors.inkDark,
   },
   zoneHeader: {
     flexDirection: 'row',
@@ -526,13 +556,13 @@ const styles = StyleSheet.create({
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: AppColors.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
+    borderColor: colors.hairlineBorder,
   },
   changeBtn: {
-    backgroundColor: AppColors.pureWhite,
+    backgroundColor: colors.signalLime,
     borderRadius: 999,
     paddingHorizontal: 16,
     minHeight: 44,
@@ -541,16 +571,16 @@ const styles = StyleSheet.create({
   changeBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: AppColors.inkDark,
+    color: colors.inkDark,
   },
   divider: {
     height: 1,
-    backgroundColor: AppColors.hairlineBorder,
+    backgroundColor: colors.hairlineBorder,
     marginVertical: 12,
   },
   dividerTight: {
     height: 1,
-    backgroundColor: AppColors.hairlineBorder,
+    backgroundColor: colors.hairlineBorder,
   },
   radiusHeader: {
     flexDirection: 'row',
@@ -560,12 +590,12 @@ const styles = StyleSheet.create({
   radiusLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: AppColors.primaryText,
+    color: colors.primaryText,
   },
   radiusChip: {
-    backgroundColor: withAlpha(AppColors.emberVermilion, 0.12),
+    backgroundColor: withAlpha(colors.emberVermilion, 0.12),
     borderWidth: 1,
-    borderColor: withAlpha(AppColors.emberVermilion, 0.32),
+    borderColor: withAlpha(colors.emberVermilion, 0.32),
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 6,
@@ -573,7 +603,7 @@ const styles = StyleSheet.create({
   radiusChipText: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: AppColors.emberVermilion,
+    color: colors.emberVermilion,
     fontVariant: ['tabular-nums'],
   },
   switchRow: {
@@ -584,33 +614,39 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     gap: 12,
   },
+  themeLabelRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
   switchTextCol: {
     flex: 1,
   },
   switchTitle: {
     fontSize: 13.5,
     fontWeight: '600',
-    color: AppColors.primaryText,
+    color: colors.primaryText,
   },
   switchSub: {
     marginTop: 2,
     fontSize: 12.5,
     lineHeight: 18,
-    color: AppColors.secondaryText,
+    color: colors.secondaryText,
   },
   attribTitle: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: AppColors.skyCyan,
+    color: colors.skyCyan,
   },
   attribDesc: {
     marginTop: 2,
     fontSize: 12,
-    color: AppColors.secondaryText,
+    color: colors.secondaryText,
   },
   disclaimerHeading: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: AppColors.primaryText,
+    color: colors.primaryText,
   },
 });

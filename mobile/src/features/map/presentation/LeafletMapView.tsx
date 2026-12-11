@@ -1,7 +1,7 @@
 import React, { useMemo, useRef } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { WebView, WebViewMessageEvent, WebViewProps } from 'react-native-webview';
-import { AppColors } from '../../../core/theme/colors';
+import { useAppTheme, type ThemeColors, type ThemeMode } from '../../../core/theme/AppThemeContext';
 import { HotspotModel, getHotspotStatusColor } from '../../hotspots/data/hotspotModel';
 
 interface WebViewHandle {
@@ -38,18 +38,19 @@ interface LeafletMapViewProps {
   selectedHotspotId: string | null;
   regionalAqiPoints: readonly RegionalAqiPoint[];
   mapCommand: MapCommand | null;
+  themeMode: ThemeMode;
   onSelectHotspot: (hotspot: HotspotModel) => void;
   onSelectAqiPoint: (point: RegionalAqiPoint) => void;
   onTapMap: () => void;
 }
 
-function getAqiColor(aqi: number): string {
-  if (aqi <= 50) return AppColors.statusGood;
-  if (aqi <= 100) return AppColors.statusModerate;
-  if (aqi <= 150) return AppColors.statusUnhealthySensitive;
-  if (aqi <= 200) return AppColors.statusUnhealthy;
-  if (aqi <= 300) return AppColors.statusVeryUnhealthy;
-  return AppColors.statusHazardous;
+function getAqiColor(aqi: number, colors: ThemeColors): string {
+  if (aqi <= 50) return colors.statusGood;
+  if (aqi <= 100) return colors.statusModerate;
+  if (aqi <= 150) return colors.statusUnhealthySensitive;
+  if (aqi <= 200) return colors.statusUnhealthy;
+  if (aqi <= 300) return colors.statusVeryUnhealthy;
+  return colors.statusHazardous;
 }
 
 function buildLeafletHtml(props: {
@@ -58,6 +59,7 @@ function buildLeafletHtml(props: {
   alertRadiusKm: number;
   showHotspots: boolean;
   showAirQuality: boolean;
+  themeMode: ThemeMode;
   hotspotsPayload: Array<{
     id: string;
     lat: number;
@@ -75,7 +77,7 @@ function buildLeafletHtml(props: {
 }): string {
   const configJson = JSON.stringify(props);
   return `<!DOCTYPE html>
-<html>
+<html data-theme="${props.themeMode}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
@@ -87,19 +89,20 @@ function buildLeafletHtml(props: {
       padding: 0;
       width: 100%;
       height: 100%;
-      background: #111215;
+      background: ${props.themeMode === 'light' ? '#F0F4F1' : '#070908'};
       overflow: hidden;
     }
-    .leaflet-tile-pane { filter: grayscale(1) invert(1) brightness(0.76) contrast(1.16); }
+    html[data-theme="dark"] .leaflet-tile-pane { filter: grayscale(1) invert(1) brightness(0.76) contrast(1.16); }
+    html[data-theme="light"] .leaflet-tile-pane { filter: saturate(0.72) brightness(1.04) contrast(0.96); }
     .aqi-pill {
       display: inline-flex;
       align-items: center;
       gap: 4px;
       padding: 3px 8px;
       border-radius: 999px;
-      background: rgba(23, 25, 29, 0.94);
-      border: 1px solid rgba(255,255,255,0.16);
-      color: #F3F4F6;
+      background: var(--pill-bg);
+      border: 1px solid var(--pill-border);
+      color: var(--pill-text);
       font-family: -apple-system, BlinkMacSystemFont, 'Roboto', sans-serif;
       font-size: 10px;
       font-weight: 700;
@@ -116,9 +119,12 @@ function buildLeafletHtml(props: {
       border-radius: 50%;
     }
     .hs-flame {
+      width: 28px;
+      height: 28px;
       display: flex;
       align-items: center;
       justify-content: center;
+      transform-origin: center center;
       filter: drop-shadow(0 0 6px rgba(240, 82, 82, 0.85));
       animation: flamePulse 1.4s ease-in-out infinite;
     }
@@ -130,10 +136,12 @@ function buildLeafletHtml(props: {
       width: 14px;
       height: 14px;
       border-radius: 7px;
-      background: #FFFFFF;
-      border: 2.5px solid #0C0D0F;
-      box-shadow: 0 0 0 2px #4ADE80;
+      background: var(--pin-bg);
+      border: 2.5px solid var(--pin-border);
+      box-shadow: 0 0 0 2px #5CEBA4;
     }
+    html[data-theme="dark"] { --pill-bg: rgba(14,17,15,.96); --pill-border: rgba(255,255,255,.16); --pill-text: #F4F6F5; --pin-bg: #FFFFFF; --pin-border: #070908; }
+    html[data-theme="light"] { --pill-bg: rgba(255,255,255,.96); --pill-border: rgba(25,48,34,.18); --pill-text: #17231B; --pin-bg: #FFFFFF; --pin-border: #FFFFFF; }
   </style>
 </head>
 <body>
@@ -219,18 +227,20 @@ function buildLeafletHtml(props: {
           if (hs.selected) {
             icon = L.divIcon({
               className: '',
-              iconSize: [30, 34],
-              iconAnchor: [15, 28],
-              html: '<div class="hs-flame"><svg width="30" height="34" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12.5 2C12.5 2 17 6.2 17 11.2C17 12.6 16.5 13.8 15.7 14.8C16.2 13.7 16.1 12.2 15.3 11.1C15.3 11.1 14.8 13.1 13.2 13.8C13.6 12.1 13.1 10.1 11.7 8.8C11.7 8.8 11.5 11.3 9.7 12.7C8.6 13.5 8 14.8 8 16.2C8 18.8 10 21 12.5 21C16.1 21 19 18.1 19 14.5C19 9.5 14.8 4.4 12.5 2Z" fill="' + hs.color + '" stroke="#FFFFFF" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 13.5C12 13.5 14.2 15.3 14.2 17.3C14.2 18.6 13.2 19.6 12 19.6C10.8 19.6 9.8 18.6 9.8 17.3C9.8 15.8 11 14.4 12 13.5Z" fill="#FDE047"/></svg></div>'
+              iconSize: [28, 28],
+              iconAnchor: [14, 14],
+              html: '<div class="hs-flame"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12.5 2C12.5 2 17 6.2 17 11.2C17 12.6 16.5 13.8 15.7 14.8C16.2 13.7 16.1 12.2 15.3 11.1C15.3 11.1 14.8 13.1 13.2 13.8C13.6 12.1 13.1 10.1 11.7 8.8C11.7 8.8 11.5 11.3 9.7 12.7C8.6 13.5 8 14.8 8 16.2C8 18.8 10 21 12.5 21C16.1 21 19 18.1 19 14.5C19 9.5 14.8 4.4 12.5 2Z" fill="' + hs.color + '" stroke="#FFFFFF" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 13.5C12 13.5 14.2 15.3 14.2 17.3C14.2 18.6 13.2 19.6 12 19.6C10.8 19.6 9.8 18.6 9.8 17.3C9.8 15.8 11 14.4 12 13.5Z" fill="#FDE047"/></svg></div>'
             });
           } else {
-            const size = 11;
-            const border = '1.5px solid #090C10';
+            const isLight = cfg.themeMode === 'light';
+            const size = isLight ? 12 : 11;
+            const border = isLight ? '1.8px solid #FFFFFF' : '1.5px solid #090C10';
+            const shadow = isLight ? 'box-shadow:0 1px 3px rgba(15,23,42,0.38);' : '';
             icon = L.divIcon({
               className: '',
               iconSize: [size, size],
               iconAnchor: [size / 2, size / 2],
-              html: '<div class="hs-dot" style="width:' + size + 'px;height:' + size + 'px;background:' + hs.color + ';border:' + border + ';"></div>'
+              html: '<div class="hs-dot" style="width:' + size + 'px;height:' + size + 'px;background:' + hs.color + ';border:' + border + ';' + shadow + '"></div>'
             });
           }
           const marker = L.marker([hs.lat, hs.lon], {
@@ -261,6 +271,7 @@ function buildLeafletHtml(props: {
 
     window.updateMapState = function(nextCfg) {
       currentCfg = nextCfg;
+      document.documentElement.setAttribute('data-theme', nextCfg.themeMode);
       renderOverlays(nextCfg);
       if (
         Math.abs(nextCfg.centerLat - lastCenterLat) > 0.0001 ||
@@ -273,7 +284,7 @@ function buildLeafletHtml(props: {
     };
 
     window.moveMapTo = function(lat, lon, zoom) {
-      map.setView([lat, lon], zoom, { animate: true });
+      map.invalidateSize(); map.setView([lat, lon], zoom, { animate: true });
     };
 
     window.addEventListener('message', function(ev) {
@@ -301,10 +312,12 @@ export const LeafletMapView: React.FC<LeafletMapViewProps> = ({
   selectedHotspotId,
   regionalAqiPoints,
   mapCommand,
+  themeMode,
   onSelectHotspot,
   onSelectAqiPoint,
   onTapMap,
 }) => {
+  const { colors } = useAppTheme();
   const webViewRef = useRef<WebViewHandle | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
 
@@ -315,11 +328,19 @@ export const LeafletMapView: React.FC<LeafletMapViewProps> = ({
       alertRadiusKm,
       showHotspots,
       showAirQuality,
+      themeMode,
       hotspotsPayload: hotspots.map((hs) => ({
         id: hs.id,
         lat: hs.latitude,
         lon: hs.longitude,
-        color: getHotspotStatusColor(hs.confidence),
+        color:
+          themeMode === 'light'
+            ? hs.confidence === 'high'
+              ? '#EF4444'
+              : hs.confidence === 'nominal'
+                ? '#F59E0B'
+                : '#16A34A'
+            : getHotspotStatusColor(hs.confidence),
         selected: hs.id === selectedHotspotId,
       })),
       aqiPayload: regionalAqiPoints.map((pt) => ({
@@ -327,7 +348,7 @@ export const LeafletMapView: React.FC<LeafletMapViewProps> = ({
         lat: pt.lat,
         lon: pt.lon,
         aqi: pt.aqi,
-        color: getAqiColor(pt.aqi),
+        color: getAqiColor(pt.aqi, colors),
       })),
     }),
     [
@@ -336,9 +357,11 @@ export const LeafletMapView: React.FC<LeafletMapViewProps> = ({
       alertRadiusKm,
       showHotspots,
       showAirQuality,
+      themeMode,
       hotspots,
       selectedHotspotId,
       regionalAqiPoints,
+      colors,
     ],
   );
 
@@ -349,6 +372,19 @@ export const LeafletMapView: React.FC<LeafletMapViewProps> = ({
     () => ({ html: initialHtml, baseUrl: 'https://fireguard.app/' }),
     [initialHtml],
   );
+
+  const isMapReadyRef = useRef(false);
+  const pendingCommandRef = useRef<MapCommand | null>(null);
+
+  const sendMoveCommand = React.useCallback((cmd: MapCommand) => {
+    if (Platform.OS === 'web') {
+      iframeRef.current?.contentWindow?.postMessage(JSON.stringify({ type: 'moveMapTo', lat: cmd.lat, lon: cmd.lon, zoom: cmd.zoom }), '*');
+      return;
+    }
+    if (webViewRef.current) {
+      webViewRef.current.injectJavaScript(`window.moveMapTo && window.moveMapTo(${cmd.lat}, ${cmd.lon}, ${cmd.zoom}); true;`);
+    }
+  }, []);
 
   const syncPayloadToMap = React.useCallback(() => {
     if (Platform.OS === 'web') {
@@ -365,32 +401,30 @@ export const LeafletMapView: React.FC<LeafletMapViewProps> = ({
     }
   }, [payload]);
 
+  const handleMapLoaded = React.useCallback(() => {
+    isMapReadyRef.current = true;
+    syncPayloadToMap();
+    if (pendingCommandRef.current) {
+      sendMoveCommand(pendingCommandRef.current);
+      pendingCommandRef.current = null;
+    }
+  }, [syncPayloadToMap, sendMoveCommand]);
+
   // Update marker & radius tanpa reload tile atau reset posisi kamera
   React.useEffect(() => {
     syncPayloadToMap();
   }, [syncPayloadToMap]);
 
-  // Execute camera movement commands
+  // Execute camera movement commands (tepat satu kali per command)
   React.useEffect(() => {
     if (!mapCommand) return;
-    if (Platform.OS === 'web') {
-      iframeRef.current?.contentWindow?.postMessage(
-        JSON.stringify({
-          type: 'moveMapTo',
-          lat: mapCommand.lat,
-          lon: mapCommand.lon,
-          zoom: mapCommand.zoom,
-        }),
-        '*',
-      );
+    if (!isMapReadyRef.current) {
+      pendingCommandRef.current = mapCommand;
       return;
     }
-    if (webViewRef.current) {
-      webViewRef.current.injectJavaScript(
-        `window.moveMapTo && window.moveMapTo(${mapCommand.lat}, ${mapCommand.lon}, ${mapCommand.zoom}); true;`,
-      );
-    }
-  }, [mapCommand]);
+    pendingCommandRef.current = null;
+    sendMoveCommand(mapCommand);
+  }, [mapCommand, sendMoveCommand]);
 
   const handlePayloadMessage = React.useCallback(
     (rawData: string) => {
@@ -425,11 +459,11 @@ export const LeafletMapView: React.FC<LeafletMapViewProps> = ({
 
   if (Platform.OS === 'web') {
     return (
-      <View style={styles.container}>
+      <View style={[styles.container, { backgroundColor: colors.bgCanvas }]}>
         <iframe
           ref={iframeRef}
           srcDoc={initialHtml}
-          onLoad={syncPayloadToMap}
+          onLoad={handleMapLoaded}
           style={{ width: '100%', height: '100%', border: 'none' }}
           title="FIREGUARD Interactive Radar Map"
         />
@@ -438,17 +472,17 @@ export const LeafletMapView: React.FC<LeafletMapViewProps> = ({
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.bgCanvas }]}>
       <NativeWebView
         ref={webViewRef}
         originWhitelist={['*']}
         source={webViewSource}
-        style={styles.webview}
+        style={[styles.webview, { backgroundColor: colors.bgCanvas }]}
         javaScriptEnabled
         domStorageEnabled
         mixedContentMode="compatibility"
         setSupportMultipleWindows={false}
-        onLoadEnd={syncPayloadToMap}
+        onLoadEnd={handleMapLoaded}
         onMessage={(event: WebViewMessageEvent) =>
           handlePayloadMessage(event.nativeEvent.data)
         }
@@ -460,10 +494,8 @@ export const LeafletMapView: React.FC<LeafletMapViewProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#111215',
   },
   webview: {
     flex: 1,
-    backgroundColor: '#111215',
   },
 });

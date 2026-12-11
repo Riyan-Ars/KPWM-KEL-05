@@ -11,8 +11,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { AppColors } from '../../../core/theme/colors';
-import { AppTypography } from '../../../core/theme/typography';
+import { useAppTheme, useThemeStyles, type ThemeColors } from '../../../core/theme/AppThemeContext';
 import { useFireguard } from '../../../state/FireguardContext';
 import {
   DEFAULT_LOCATION_PRESETS,
@@ -36,6 +35,8 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
   title,
   subtitle,
 }) => {
+  const { colors, typography } = useAppTheme();
+  const styles = useThemeStyles(createStyles);
   const { strings } = useFireguard();
   const { width } = useWindowDimensions();
   const isWide = width >= 640;
@@ -61,7 +62,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
           onPress={() => {}}
         >
           <View style={styles.header}>
-            <Text style={AppTypography.titleMedium}>
+              <Text style={typography.titleMedium}>
               {title ?? strings.locationModalTitle}
             </Text>
             <TouchableOpacity
@@ -71,21 +72,21 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
               accessibilityRole="button"
               accessibilityLabel={strings.isId ? 'Tutup' : 'Close'}
             >
-              <Ionicons name="close" size={20} color={AppColors.secondaryText} />
+              <Ionicons name="close" size={20} color={colors.secondaryText} />
             </TouchableOpacity>
           </View>
-          <Text style={[AppTypography.bodySmall, styles.subtitle]}>
+          <Text style={[typography.bodySmall, styles.subtitle]}>
             {subtitle ?? strings.locationModalSubtitle}
           </Text>
 
           <View style={styles.searchWrap}>
-            <Ionicons name="search-outline" size={16} color={AppColors.secondaryText} />
+            <Ionicons name="search-outline" size={16} color={colors.secondaryText} />
             <TextInput
               value={query}
               onChangeText={setQuery}
               placeholder={strings.locationSearchPlaceholder}
-              placeholderTextColor={AppColors.tertiaryText}
-              style={styles.searchInput}
+              placeholderTextColor={colors.tertiaryText}
+              style={[styles.searchInput, { color: colors.primaryText }]}
               accessibilityLabel={strings.locationSearchPlaceholder}
             />
             {query.length > 0 && (
@@ -95,7 +96,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
                 accessibilityRole="button"
                 accessibilityLabel={strings.isId ? 'Hapus pencarian' : 'Clear search'}
               >
-                <Ionicons name="close-circle" size={16} color={AppColors.secondaryText} />
+                <Ionicons name="close-circle" size={16} color={colors.secondaryText} />
               </TouchableOpacity>
             )}
           </View>
@@ -127,19 +128,19 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
                   <Ionicons
                     name={isSelected ? 'radio-button-on' : 'location-outline'}
                     size={18}
-                    color={isSelected ? AppColors.emberVermilion : AppColors.secondaryText}
+                    color={isSelected ? colors.emberVermilion : colors.secondaryText}
                     style={styles.rowIcon}
                   />
                   <View style={styles.rowText}>
                     <Text
                       style={[
                         styles.rowTitle,
-                        isSelected && { fontWeight: '700', color: AppColors.primaryText },
+                        isSelected && { fontWeight: '700', color: colors.primaryText },
                       ]}
                     >
                       {item.name}
                     </Text>
-                    <Text style={[AppTypography.bodySmall, styles.coords]}>
+                    <Text style={[typography.bodySmall, styles.coords]}>
                       {item.region}
                     </Text>
                   </View>
@@ -153,10 +154,10 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.72)',
+    backgroundColor: 'rgba(0, 0, 0, 0.62)',
     justifyContent: 'flex-end',
   },
   backdropCentered: {
@@ -165,7 +166,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   sheet: {
-    backgroundColor: AppColors.surfaceCard,
+    backgroundColor: colors.surfaceCard,
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     paddingHorizontal: 16,
@@ -173,7 +174,7 @@ const styles = StyleSheet.create({
     paddingBottom: 24,
     maxHeight: '76%',
     borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
+    borderColor: colors.hairlineBorder,
   },
   sheetCentered: {
     width: '100%',
@@ -193,10 +194,10 @@ const styles = StyleSheet.create({
   searchWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: AppColors.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
+    borderColor: colors.hairlineBorder,
     paddingHorizontal: 12,
     minHeight: 48,
     gap: 8,
@@ -205,12 +206,11 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 15,
-    color: AppColors.primaryText,
     paddingVertical: 0,
   },
   divider: {
     height: 1,
-    backgroundColor: AppColors.hairlineBorder,
+    backgroundColor: colors.hairlineBorder,
   },
   row: {
     flexDirection: 'row',
@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
     paddingVertical: 24,
     textAlign: 'center',
     fontSize: 14,
-    color: AppColors.secondaryText,
+    color: colors.secondaryText,
   },
   rowIcon: {
     marginRight: 12,
@@ -240,8 +240,8 @@ const styles = StyleSheet.create({
   rowTitle: {
     fontSize: 15,
     fontWeight: '500',
-    color: AppColors.primaryText,
     marginBottom: 2,
+    color: colors.primaryText,
   },
   coords: {
     fontVariant: ['tabular-nums'],

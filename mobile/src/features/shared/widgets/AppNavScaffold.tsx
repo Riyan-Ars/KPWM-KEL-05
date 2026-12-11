@@ -14,8 +14,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppColors } from '../../../core/theme/colors';
-import { getAqiCategoryColor } from '../../air_quality/data/airQualityModel';
+import { useAppTheme, useThemeStyles, type ThemeColors } from '../../../core/theme/AppThemeContext';
+import { getAqiCategoryColor, getAqiCategoryLabel } from '../../air_quality/data/airQualityModel';
 import { NavTabIndex, useFireguard } from '../../../state/FireguardContext';
 import { AirQualityScreen } from '../../air_quality/presentation/AirQualityScreen';
 import { AlertsScreen } from '../../alerts/presentation/AlertsScreen';
@@ -25,7 +25,6 @@ import { ProfileScreen } from '../../profile/presentation/ProfileScreen';
 import { LocationSelectorModal } from './LocationSelectorModal';
 
 const LOGO_SOURCE = require('../../../../assets/logo.png');
-const INACTIVE_ICON = '#8E95A2';
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 // Desktop rail geometry: 40px button + 6px gap = 46px stride
@@ -34,6 +33,8 @@ const RAIL_GAP = 6;
 const RAIL_STRIDE = RAIL_BTN_SIZE + RAIL_GAP;
 
 export const AppNavScaffold: React.FC = () => {
+  const { colors, mode, toggleMode } = useAppTheme();
+  const styles = useThemeStyles(createStyles);
   const {
     currentTab,
     setCurrentTab,
@@ -50,6 +51,14 @@ export const AppNavScaffold: React.FC = () => {
     refreshAll,
   } = useFireguard();
   const { width } = useWindowDimensions();
+  const isDark = mode === 'dark';
+  const themeToggleLabel = strings.isId
+    ? isDark
+      ? 'Aktifkan mode terang'
+      : 'Aktifkan mode gelap'
+    : isDark
+      ? 'Switch to light mode'
+      : 'Switch to dark mode';
   const isDesktop = width >= 768;
   const isWideDesktop = width >= 1060;
   const [locationModalVisible, setLocationModalVisible] = useState(false);
@@ -655,10 +664,10 @@ export const AppNavScaffold: React.FC = () => {
               const selected = currentTab === item.index;
               const hasWhiteBg = visualInkTab === item.index;
               const iconColor = hasWhiteBg
-                ? AppColors.inkDark
+                ? colors.inkDark
                 : selected
-                  ? AppColors.pureWhite
-                  : INACTIVE_ICON;
+                  ? colors.inkDark
+                  : colors.secondaryText;
 
               return (
                 <TactileIconButton
@@ -691,6 +700,17 @@ export const AppNavScaffold: React.FC = () => {
           <View style={styles.railFooter}>
             <TactileIconButton
               style={styles.railSmallBtn}
+              onPress={toggleMode}
+              accessibilityLabel={themeToggleLabel}
+            >
+              <Ionicons
+                name={isDark ? 'sunny-outline' : 'moon-outline'}
+                size={16}
+                color={colors.signalLime}
+              />
+            </TactileIconButton>
+            <TactileIconButton
+              style={styles.railSmallBtn}
               onPress={() => setLocale(locale === 'id' ? 'en' : 'id')}
             >
               <Text style={styles.railLangText}>{locale.toUpperCase()}</Text>
@@ -701,7 +721,7 @@ export const AppNavScaffold: React.FC = () => {
               accessibilityLabel={strings.mapRefresh}
             >
               <Animated.View style={{ transform: [{ rotate: spinDeg }] }}>
-                <Ionicons name="refresh" size={16} color={INACTIVE_ICON} />
+                <Ionicons name="refresh" size={16} color={colors.secondaryText} />
               </Animated.View>
             </TactileIconButton>
           </View>
@@ -713,54 +733,54 @@ export const AppNavScaffold: React.FC = () => {
             <View style={styles.kpiChipsRow}>
               <KpiChip
                 icon="flame"
-                iconColor={AppColors.emberVermilion}
+                iconColor={colors.emberVermilion}
                 label={strings.isId ? 'Nasional' : 'National'}
                 value={String(hotspots.length)}
               />
               <KpiChip
                 icon="radio-button-on"
-                iconColor={withinRadiusCount > 0 ? AppColors.amberGold : AppColors.signalLime}
+                iconColor={withinRadiusCount > 0 ? colors.amberGold : colors.signalLime}
                 label={`${Math.round(alertRadiusKm)}km`}
                 value={String(withinRadiusCount)}
               />
               <KpiChip
                 icon="pulse"
-                iconColor={AppColors.signalLime}
+                iconColor={colors.signalLime}
                 label="US AQI"
-                value={airQuality ? String(airQuality.usAqi) : 'â€”'}
+                value={airQuality ? String(airQuality.usAqi) : '—'}
               />
               {isWideDesktop && weather && (
                 <KpiChip
                   icon="thermometer-outline"
-                  iconColor={AppColors.amberGold}
+                  iconColor={colors.amberGold}
                   label={strings.isId ? 'Suhu' : 'Temp'}
-                  value={`${weather.temperature.toFixed(1)}Â°C`}
+                  value={`${weather.temperature.toFixed(1)}°C`}
                 />
               )}
             </View>
 
             <View style={styles.kpiRightRow}>
-              <TouchableOpacity
+              {isWideDesktop && <TouchableOpacity
                 style={styles.searchPill}
                 onPress={() => setLocationModalVisible(true)}
                 activeOpacity={0.8}
               >
-                <Ionicons name="search-outline" size={14} color={AppColors.secondaryText} />
+                <Ionicons name="search-outline" size={14} color={colors.secondaryText} />
                 <Text style={styles.searchPillText} numberOfLines={1}>
                   {strings.locationSearchPlaceholder}
                 </Text>
-              </TouchableOpacity>
+              </TouchableOpacity>}
 
               <TouchableOpacity
                 style={styles.activeRegionPill}
                 onPress={() => setLocationModalVisible(true)}
                 activeOpacity={0.8}
               >
-                <View style={styles.onlineDot} />
+                <Ionicons name="location-outline" size={14} color={colors.skyCyan} />
                 <Text style={styles.activeRegionText} numberOfLines={1}>
                   {selectedLocation.name}, {selectedLocation.region}
                 </Text>
-                <Ionicons name="chevron-down" size={13} color={AppColors.secondaryText} />
+                <Ionicons name="chevron-down" size={13} color={colors.secondaryText} />
               </TouchableOpacity>
             </View>
           </View>
@@ -832,11 +852,11 @@ export const AppNavScaffold: React.FC = () => {
             activeOpacity={0.8}
             hitSlop={6}
           >
-            <View style={styles.onlineDot} />
+            <Ionicons name="location-outline" size={14} color={colors.skyCyan} />
             <Text style={styles.mobileRegionText} numberOfLines={1}>
               {selectedLocation.name}
             </Text>
-            <Ionicons name="chevron-down" size={13} color={AppColors.secondaryText} />
+            <Ionicons name="chevron-down" size={13} color={colors.secondaryText} />
           </TouchableOpacity>
         </View>
 
@@ -847,7 +867,7 @@ export const AppNavScaffold: React.FC = () => {
             hitSlop={6}
             accessibilityLabel={strings.locationSearchPlaceholder}
           >
-            <Ionicons name="search-outline" size={15} color={AppColors.secondaryText} />
+            <Ionicons name="search-outline" size={15} color={colors.secondaryText} />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -865,8 +885,22 @@ export const AppNavScaffold: React.FC = () => {
             hitSlop={6}
           >
             <Animated.View style={{ transform: [{ rotate: spinDeg }] }}>
-              <Ionicons name="refresh" size={15} color={AppColors.secondaryText} />
+              <Ionicons name="refresh" size={15} color={colors.secondaryText} />
             </Animated.View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.mobileIconChip}
+            onPress={toggleMode}
+            accessibilityRole="button"
+            accessibilityLabel={themeToggleLabel}
+            hitSlop={6}
+          >
+            <Ionicons
+              name={isDark ? 'sunny-outline' : 'moon-outline'}
+              size={16}
+              color={colors.signalLime}
+            />
           </TouchableOpacity>
         </View>
       </View>
@@ -884,7 +918,7 @@ export const AppNavScaffold: React.FC = () => {
               : `Hotspots nationwide: ${hotspots.length}`
           }
         >
-          <Ionicons name="flame" size={14} color={AppColors.emberVermilion} />
+          <Ionicons name="flame" size={14} color={colors.emberVermilion} />
           <Text style={styles.mobileRibbonLabel}>
             {strings.isId ? 'Nasional' : 'National'}
           </Text>
@@ -905,7 +939,7 @@ export const AppNavScaffold: React.FC = () => {
           <Ionicons
             name="radio-button-on"
             size={14}
-            color={withinRadiusCount > 0 ? AppColors.amberGold : AppColors.signalLime}
+            color={withinRadiusCount > 0 ? colors.amberGold : colors.signalLime}
           />
           <Text style={styles.mobileRibbonLabel}>{Math.round(alertRadiusKm)}km</Text>
           <Text style={styles.mobileRibbonVal}>{withinRadiusCount}</Text>
@@ -927,18 +961,36 @@ export const AppNavScaffold: React.FC = () => {
           <Ionicons
             name="pulse"
             size={14}
-            color={airQuality ? getAqiCategoryColor(airQuality.usAqi) : AppColors.secondaryText}
+            color={
+              airQuality
+                ? getAqiCategoryColor(airQuality.usAqi)
+                : colors.secondaryText
+            }
           />
           <Text style={styles.mobileRibbonLabel}>AQI</Text>
           <Text style={styles.mobileRibbonVal}>
-            {airQuality ? airQuality.usAqi : 'â€”'}
+            {airQuality ? airQuality.usAqi : '—'}
           </Text>
         </TouchableOpacity>
 
-        {weather && (
+        {airQuality && (
           <View style={styles.mobileRibbonChip}>
-            <Ionicons name="thermometer-outline" size={14} color={AppColors.amberGold} />
-            <Text style={styles.mobileRibbonVal}>{weather.temperature.toFixed(1)}Â°</Text>
+            <View
+              style={[styles.ribbonDot, { backgroundColor: getAqiCategoryColor(airQuality.usAqi) }]}
+            />
+            <Text style={styles.mobileRibbonLabel} numberOfLines={1}>
+              {getAqiCategoryLabel(airQuality.usAqi, strings.isId)}
+            </Text>
+          </View>
+        )}
+
+        {weather && (
+          <View style={[styles.mobileRibbonChip, styles.ribbonWideChip]}>
+            <Ionicons name="thermometer-outline" size={14} color={colors.amberGold} />
+            <Text style={styles.mobileRibbonVal}>{weather.temperature.toFixed(1)}°C</Text>
+            <Text style={styles.mobileRibbonLabel} numberOfLines={1}>
+              {weather.relativeHumidity}%
+            </Text>
           </View>
         )}
       </View>
@@ -1018,10 +1070,10 @@ export const AppNavScaffold: React.FC = () => {
             const selected = currentTab === item.index;
             const hasWhiteBg = visualInkTab === item.index;
             const iconColor = hasWhiteBg
-              ? AppColors.inkDark
+              ? colors.inkDark
               : selected
-                ? AppColors.pureWhite
-                : INACTIVE_ICON;
+                ? colors.pureWhite
+                : colors.secondaryText;
 
             return (
               <TactileIconButton
@@ -1055,7 +1107,7 @@ export const AppNavScaffold: React.FC = () => {
                   style={[
                     styles.navLabel,
                     {
-                      color: selected ? AppColors.pureWhite : INACTIVE_ICON,
+                      color: selected ? colors.inkDark : colors.secondaryText,
                       fontWeight: selected ? '600' : '500',
                     },
                   ]}
@@ -1085,6 +1137,7 @@ const TactileIconButton: React.FC<{
   style?: object;
   accessibilityLabel?: string;
 }> = ({ children, onPress, style, accessibilityLabel }) => {
+  const styles = useThemeStyles(createStyles);
   const scale = useRef(new Animated.Value(1)).current;
 
   const handlePressIn = () => {
@@ -1125,24 +1178,27 @@ const KpiChip: React.FC<{
   iconColor: string;
   label: string;
   value: string;
-}> = ({ icon, iconColor, label, value }) => (
-  <View style={styles.kpiChip}>
-    <Ionicons name={icon} size={13} color={iconColor} />
-    <Text style={styles.kpiChipLabel}>{label}:</Text>
-    <Text style={styles.kpiChipVal}>{value}</Text>
-  </View>
-);
+}> = ({ icon, iconColor, label, value }) => {
+  const styles = useThemeStyles(createStyles);
+  return (
+    <View style={styles.kpiChip}>
+      <Ionicons name={icon} size={13} color={iconColor} />
+      <Text style={styles.kpiChipLabel}>{label}:</Text>
+      <Text style={styles.kpiChipVal}>{value}</Text>
+    </View>
+  );
+};
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   safeRoot: {
     flex: 1,
-    backgroundColor: AppColors.bgCanvas,
+    backgroundColor: colors.bgCanvas,
     overflow: 'hidden',
   },
   desktopRoot: {
     flex: 1,
     flexDirection: 'row',
-    backgroundColor: AppColors.bgCanvas,
+    backgroundColor: colors.bgCanvas,
   },
   tactileInner: {
     alignItems: 'center',
@@ -1150,9 +1206,9 @@ const styles = StyleSheet.create({
   },
   slimRail: {
     width: 68,
-    backgroundColor: AppColors.bgCanvas,
+    backgroundColor: colors.bgCanvas,
     borderRightWidth: 1,
-    borderRightColor: AppColors.hairlineBorder,
+    borderRightColor: colors.hairlineBorder,
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 16,
@@ -1161,9 +1217,9 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 14,
-    backgroundColor: AppColors.surfaceCard,
+    backgroundColor: colors.surfaceCard,
     borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
+    borderColor: colors.hairlineBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1172,10 +1228,10 @@ const styles = StyleSheet.create({
     height: 28,
   },
   railTrack: {
-    backgroundColor: AppColors.surfaceCard,
+    backgroundColor: colors.surfaceCard,
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
+    borderColor: colors.hairlineBorder,
     padding: 5,
     gap: RAIL_GAP,
     alignItems: 'center',
@@ -1188,7 +1244,7 @@ const styles = StyleSheet.create({
     width: RAIL_BTN_SIZE,
     height: RAIL_BTN_SIZE,
     borderRadius: RAIL_BTN_SIZE / 2,
-    backgroundColor: AppColors.pureWhite,
+    backgroundColor: colors.signalLime,
   },
   railCoreDroplet: {
     position: 'absolute',
@@ -1197,7 +1253,7 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: AppColors.pureWhite,
+    backgroundColor: colors.signalLime,
   },
   railHaloRing: {
     position: 'absolute',
@@ -1207,7 +1263,7 @@ const styles = StyleSheet.create({
     height: RAIL_BTN_SIZE,
     borderRadius: RAIL_BTN_SIZE / 2,
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.85)',
+    borderColor: 'rgba(92, 235, 164, 0.65)',
     backgroundColor: 'transparent',
   },
   railBtn: {
@@ -1222,7 +1278,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -4,
     right: -4,
-    backgroundColor: AppColors.emberVermilion,
+    backgroundColor: colors.emberVermilion,
     borderRadius: 7,
     minWidth: 14,
     height: 14,
@@ -1238,27 +1294,28 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: AppColors.surfaceCard,
+    backgroundColor: colors.surfaceCard,
     borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
+    borderColor: colors.hairlineBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
   railLangText: {
     fontSize: 10.5,
     fontWeight: '700',
-    color: AppColors.primaryText,
+    color: colors.primaryText,
     letterSpacing: 0.5,
   },
   desktopMain: {
     flex: 1,
-    backgroundColor: AppColors.bgPrimary,
+    backgroundColor: colors.bgPrimary,
   },
   kpiTopBar: {
-    height: 56,
-    backgroundColor: AppColors.bgCanvas,
+    minHeight: 64,
+    paddingVertical: 10,
+    backgroundColor: colors.bgCanvas,
     borderBottomWidth: 1,
-    borderBottomColor: AppColors.hairlineBorder,
+    borderBottomColor: colors.hairlineBorder,
     paddingHorizontal: 20,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1275,21 +1332,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: AppColors.surfaceCard,
+    backgroundColor: colors.surfaceCard,
     borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
-    borderRadius: 10,
+    borderColor: colors.hairlineBorder,
+    borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
   kpiChipLabel: {
     fontSize: 11.5,
-    color: AppColors.secondaryText,
+    color: colors.secondaryText,
     fontWeight: '500',
   },
   kpiChipVal: {
     fontSize: 12,
-    color: AppColors.primaryText,
+    color: colors.primaryText,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
@@ -1302,26 +1359,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
-    backgroundColor: AppColors.surfaceCard,
+    backgroundColor: colors.surfaceCard,
     borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
-    borderRadius: 10,
+    borderColor: colors.hairlineBorder,
+    borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 7,
     minWidth: 180,
   },
   searchPillText: {
     fontSize: 12,
-    color: AppColors.tertiaryText,
+    color: colors.tertiaryText,
   },
   activeRegionPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
-    backgroundColor: AppColors.surfaceCard,
+    backgroundColor: colors.surfaceCard,
     borderWidth: 1,
-    borderColor: AppColors.hairlineBorderStrong,
-    borderRadius: 10,
+    borderColor: colors.hairlineBorderStrong,
+    borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 7,
   },
@@ -1329,19 +1386,19 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 3.5,
-    backgroundColor: AppColors.signalLime,
+    backgroundColor: colors.signalLime,
   },
   activeRegionText: {
     fontSize: 12,
     fontWeight: '600',
-    color: AppColors.primaryText,
+    color: colors.primaryText,
     maxWidth: 180,
   },
   mobileTopBar: {
     height: 54,
-    backgroundColor: AppColors.bgCanvas,
+    backgroundColor: colors.bgCanvas,
     borderBottomWidth: 1,
-    borderBottomColor: AppColors.hairlineBorder,
+    borderBottomColor: colors.hairlineBorder,
     paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1363,10 +1420,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: AppColors.surfaceCard,
+    backgroundColor: colors.surfaceCard,
     borderWidth: 1,
-    borderColor: AppColors.hairlineBorderStrong,
-    borderRadius: 10,
+    borderColor: colors.hairlineBorderStrong,
+    borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 6,
     flexShrink: 1,
@@ -1375,7 +1432,7 @@ const styles = StyleSheet.create({
   mobileRegionText: {
     fontSize: 12.5,
     fontWeight: '600',
-    color: AppColors.primaryText,
+    color: colors.primaryText,
     flexShrink: 1,
   },
   mobileTopRight: {
@@ -1384,19 +1441,21 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   mobileSearchBtn: {
-    backgroundColor: AppColors.surfaceCard,
+    backgroundColor: colors.surfaceCard,
     borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
+    borderColor: colors.hairlineBorder,
     borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 6,
     alignItems: 'center',
     justifyContent: 'center',
+    minWidth: 44,
+    minHeight: 44,
   },
   mobileKpiRibbon: {
-    backgroundColor: '#0E1013',
+    backgroundColor: colors.bgCanvas,
     borderBottomWidth: 1,
-    borderBottomColor: AppColors.hairlineBorder,
+    borderBottomColor: colors.hairlineBorder,
     paddingHorizontal: 12,
     paddingVertical: 7,
     flexDirection: 'row',
@@ -1410,10 +1469,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
-    backgroundColor: AppColors.surfaceCard,
+    backgroundColor: colors.surfaceCard,
     borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
-    borderRadius: 8,
+    borderColor: colors.hairlineBorder,
+    borderRadius: 12,
     paddingHorizontal: 6,
     paddingVertical: 5,
     minHeight: 36,
@@ -1421,18 +1480,26 @@ const styles = StyleSheet.create({
   mobileRibbonLabel: {
     fontSize: 12,
     fontWeight: '500',
-    color: AppColors.secondaryText,
+    color: colors.secondaryText,
   },
   mobileRibbonVal: {
     fontSize: 13,
     fontWeight: '700',
-    color: AppColors.primaryText,
+    color: colors.primaryText,
     fontVariant: ['tabular-nums'],
   },
+  ribbonDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  ribbonWideChip: {
+    flex: 1.35,
+  },
   mobileIconChip: {
-    backgroundColor: AppColors.surfaceCard,
+    backgroundColor: colors.surfaceCard,
     borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
+    borderColor: colors.hairlineBorder,
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -1444,11 +1511,11 @@ const styles = StyleSheet.create({
   mobileLangText: {
     fontSize: 12,
     fontWeight: '700',
-    color: AppColors.primaryText,
+    color: colors.primaryText,
   },
   screenArea: {
     flex: 1,
-    backgroundColor: AppColors.bgPrimary,
+    backgroundColor: colors.bgPrimary,
     position: 'relative',
   },
   tabPane: {
@@ -1462,9 +1529,9 @@ const styles = StyleSheet.create({
     display: 'none',
   },
   bottomBarSafe: {
-    backgroundColor: AppColors.bgCanvas,
+    backgroundColor: colors.bgCanvas,
     borderTopWidth: 1,
-    borderTopColor: AppColors.hairlineBorder,
+    borderTopColor: colors.hairlineBorder,
   },
   bottomBar: {
     flexDirection: 'row',
@@ -1479,7 +1546,7 @@ const styles = StyleSheet.create({
     left: 0,
     height: 30,
     borderRadius: 15,
-    backgroundColor: AppColors.pureWhite,
+    backgroundColor: colors.signalLime,
   },
   mobileCoreDroplet: {
     position: 'absolute',
@@ -1488,7 +1555,7 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: AppColors.pureWhite,
+    backgroundColor: colors.signalLime,
   },
   mobileHaloRing: {
     position: 'absolute',
@@ -1497,7 +1564,7 @@ const styles = StyleSheet.create({
     height: 30,
     borderRadius: 15,
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.85)',
+    borderColor: 'rgba(92, 235, 164, 0.65)',
     backgroundColor: 'transparent',
   },
   navItem: {
@@ -1517,7 +1584,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 4,
     top: -3,
-    backgroundColor: AppColors.emberVermilion,
+    backgroundColor: colors.emberVermilion,
     borderRadius: 7,
     minWidth: 16,
     height: 16,
@@ -1526,7 +1593,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: {
-    color: AppColors.pureWhite,
+    color: colors.pureWhite,
     fontSize: 10.5,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],

@@ -27,6 +27,9 @@ interface FireguardContextValue {
   // Navigation
   currentTab: NavTabIndex;
   setCurrentTab: (index: NavTabIndex) => void;
+  focusedHotspot: HotspotModel | null;
+  focusHotspotOnMap: (hotspot: HotspotModel) => void;
+  clearFocusedHotspot: () => void;
 
   // Localization
   locale: AppLanguageCode;
@@ -78,6 +81,7 @@ const FireguardContext = createContext<FireguardContextValue | undefined>(undefi
 
 export const FireguardProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentTab, setCurrentTab] = useState<NavTabIndex>(0);
+  const [focusedHotspot, setFocusedHotspot] = useState<HotspotModel | null>(null);
   const [locale, setLocaleState] = useState<AppLanguageCode>('id');
   const [selectedLocation, setSelectedLocation] = useState<LocationPreset>(
     DEFAULT_LOCATION_PRESETS[0],
@@ -261,9 +265,21 @@ export const FireguardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const primaryRecommendation = recommendations[0];
 
+  const focusHotspotOnMap = useCallback((hotspot: HotspotModel) => {
+    setFocusedHotspot(hotspot);
+    setCurrentTab(1);
+  }, []);
+
+  const clearFocusedHotspot = useCallback(() => {
+    setFocusedHotspot(null);
+  }, []);
+
   const value: FireguardContextValue = {
     currentTab,
     setCurrentTab,
+    focusedHotspot,
+    focusHotspotOnMap,
+    clearFocusedHotspot,
     locale,
     setLocale,
     strings,

@@ -49,6 +49,19 @@ export const RecommendationEngine = {
         category: 'health',
         iconName: 'walk-outline',
       });
+    } else if (airQuality.usAqi > 50) {
+      list.push({
+        id: 'aqi_moderate',
+        title: isId
+          ? 'Kualitas Udara Sedang — Pantau Kelompok Sensitif'
+          : 'Moderate Air Quality — Monitor Sensitive Groups',
+        description: isId
+          ? 'Kualitas udara dapat diterima. Kelompok sensitif sebaiknya memantau gejala jika beraktivitas lama di luar.'
+          : 'Air quality is acceptable. Sensitive individuals should monitor symptoms during prolonged outdoor activity.',
+        priority: 'medium',
+        category: 'health',
+        iconName: 'shield-checkmark-outline',
+      });
     } else {
       list.push({
         id: 'aqi_good',

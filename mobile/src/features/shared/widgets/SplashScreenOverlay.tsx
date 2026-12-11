@@ -9,7 +9,8 @@ import {
   View,
 } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
-import { AppColors, withAlpha } from '../../../core/theme/colors';
+import { withAlpha } from '../../../core/theme/colors';
+import { useAppTheme, useThemeStyles, type ThemeColors } from '../../../core/theme/AppThemeContext';
 import { useFireguard } from '../../../state/FireguardContext';
 
 const SHIELD_LOGO = require('../../../../assets/logo.png');
@@ -39,14 +40,14 @@ interface SparkSpec {
 }
 
 const SPARKS: readonly SparkSpec[] = [
-  { id: 0, offsetX: -76, startY: 42, travelY: -105, size: 4, color: '#F05252', delay: 120, duration: 1650 },
-  { id: 1, offsetX: -44, startY: 58, travelY: -120, size: 3, color: '#F59E0B', delay: 420, duration: 1500 },
-  { id: 2, offsetX: -18, startY: 64, travelY: -110, size: 3.5, color: '#F05252', delay: 780, duration: 1550 },
-  { id: 3, offsetX: 16, startY: 62, travelY: -115, size: 3.5, color: '#4ADE80', delay: 260, duration: 1600 },
-  { id: 4, offsetX: 48, startY: 54, travelY: -122, size: 3, color: '#4ADE80', delay: 610, duration: 1480 },
-  { id: 5, offsetX: 78, startY: 38, travelY: -98, size: 4, color: '#F59E0B', delay: 340, duration: 1700 },
-  { id: 6, offsetX: -62, startY: 20, travelY: -92, size: 2.5, color: '#F59E0B', delay: 920, duration: 1450 },
-  { id: 7, offsetX: 64, startY: 22, travelY: -94, size: 2.5, color: '#4ADE80', delay: 860, duration: 1520 },
+  { id: 0, offsetX: -76, startY: 42, travelY: -105, size: 4, color: '#E47868', delay: 120, duration: 1650 },
+  { id: 1, offsetX: -44, startY: 58, travelY: -120, size: 3, color: '#D9B45B', delay: 420, duration: 1500 },
+  { id: 2, offsetX: -18, startY: 64, travelY: -110, size: 3.5, color: '#E47868', delay: 780, duration: 1550 },
+  { id: 3, offsetX: 16, startY: 62, travelY: -115, size: 3.5, color: '#5CEBA4', delay: 260, duration: 1600 },
+  { id: 4, offsetX: 48, startY: 54, travelY: -122, size: 3, color: '#5CEBA4', delay: 610, duration: 1480 },
+  { id: 5, offsetX: 78, startY: 38, travelY: -98, size: 4, color: '#D9B45B', delay: 340, duration: 1700 },
+  { id: 6, offsetX: -62, startY: 20, travelY: -92, size: 2.5, color: '#D9B45B', delay: 920, duration: 1450 },
+  { id: 7, offsetX: 64, startY: 22, travelY: -94, size: 2.5, color: '#5CEBA4', delay: 860, duration: 1520 },
 ];
 
 const SEGMENT_COUNT = 20;
@@ -54,6 +55,9 @@ const STAGE_SIZE = 236;
 const STAGE_CENTER = STAGE_SIZE / 2;
 
 export const SplashScreenOverlay: React.FC = () => {
+  const { colors, mode } = useAppTheme();
+  const isLight = mode === 'light';
+  const styles = useThemeStyles(createStyles);
   const { locale } = useFireguard();
   const [visible, setVisible] = useState(true);
   const [bootPct, setBootPct] = useState(0);
@@ -474,10 +478,10 @@ export const SplashScreenOverlay: React.FC = () => {
 
   const activeSegments = Math.round((bootPct / 100) * SEGMENT_COUNT);
   const progressAccent = isReady
-    ? AppColors.signalLime
+    ? colors.signalLime
     : bootPct >= 50
-      ? AppColors.amberGold
-      : AppColors.emberVermilion;
+      ? colors.amberGold
+      : colors.emberVermilion;
 
   return (
     <Animated.View
@@ -515,7 +519,7 @@ export const SplashScreenOverlay: React.FC = () => {
             style={[
               styles.pulseRing,
               {
-                borderColor: withAlpha(AppColors.emberVermilion, 0.65),
+                borderColor: withAlpha(colors.emberVermilion, 0.65),
                 transform: [{ scale: ring1Scale }],
                 opacity: ring1Opacity,
               },
@@ -525,7 +529,7 @@ export const SplashScreenOverlay: React.FC = () => {
             style={[
               styles.pulseRing,
               {
-                borderColor: withAlpha(AppColors.signalLime, 0.55),
+                borderColor: withAlpha(colors.signalLime, 0.55),
                 transform: [{ scale: ring2Scale }],
                 opacity: ring2Opacity,
               },
@@ -547,7 +551,7 @@ export const SplashScreenOverlay: React.FC = () => {
                 cx={STAGE_CENTER}
                 cy={STAGE_CENTER}
                 r={108}
-                stroke="rgba(255,255,255,0.08)"
+                stroke={isLight ? 'rgba(20, 34, 25, 0.12)' : 'rgba(255,255,255,0.08)'}
                 strokeWidth={1}
                 fill="none"
               />
@@ -559,7 +563,7 @@ export const SplashScreenOverlay: React.FC = () => {
                   x2={tk.x2}
                   y2={tk.y2}
                   stroke={
-                    tk.major ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.16)'
+                    tk.major ? (isLight ? 'rgba(20, 34, 25, 0.36)' : 'rgba(255,255,255,0.45)') : (isLight ? 'rgba(20, 34, 25, 0.16)' : 'rgba(255,255,255,0.16)')
                   }
                   strokeWidth={tk.major ? 1.6 : 1}
                 />
@@ -567,7 +571,7 @@ export const SplashScreenOverlay: React.FC = () => {
               {/* Active Orbital Arc Highlight */}
               <Path
                 d={`M ${STAGE_CENTER} ${STAGE_CENTER - 108} A 108 108 0 0 1 ${STAGE_CENTER + 93.5} ${STAGE_CENTER - 54}`}
-                stroke={AppColors.signalLime}
+                stroke={colors.signalLime}
                 strokeWidth={2}
                 strokeLinecap="round"
                 fill="none"
@@ -577,13 +581,13 @@ export const SplashScreenOverlay: React.FC = () => {
                 cx={STAGE_CENTER}
                 cy={STAGE_CENTER - 108}
                 r={4}
-                fill={AppColors.signalLime}
+                fill={colors.signalLime}
               />
               <Circle
                 cx={STAGE_CENTER}
                 cy={STAGE_CENTER - 108}
                 r={7.5}
-                fill={withAlpha(AppColors.signalLime, 0.25)}
+                fill={withAlpha(colors.signalLime, 0.25)}
               />
             </Svg>
           </Animated.View>
@@ -603,7 +607,7 @@ export const SplashScreenOverlay: React.FC = () => {
                 cx={STAGE_CENTER}
                 cy={STAGE_CENTER}
                 r={82}
-                stroke="rgba(255,255,255,0.14)"
+                stroke={isLight ? 'rgba(20, 34, 25, 0.16)' : 'rgba(255,255,255,0.14)'}
                 strokeWidth={1.2}
                 strokeDasharray="5 7"
                 fill="none"
@@ -611,7 +615,7 @@ export const SplashScreenOverlay: React.FC = () => {
               {/* Thermal Sweep Arc */}
               <Path
                 d={`M ${STAGE_CENTER} ${STAGE_CENTER + 82} A 82 82 0 0 1 ${STAGE_CENTER - 82} ${STAGE_CENTER}`}
-                stroke={AppColors.emberVermilion}
+                stroke={colors.emberVermilion}
                 strokeWidth={2}
                 strokeLinecap="round"
                 fill="none"
@@ -621,13 +625,13 @@ export const SplashScreenOverlay: React.FC = () => {
                 cx={STAGE_CENTER}
                 cy={STAGE_CENTER + 82}
                 r={3.5}
-                fill={AppColors.emberVermilion}
+                fill={colors.emberVermilion}
               />
               <Circle
                 cx={STAGE_CENTER}
                 cy={STAGE_CENTER + 82}
                 r={7}
-                fill={withAlpha(AppColors.emberVermilion, 0.25)}
+                fill={withAlpha(colors.emberVermilion, 0.25)}
               />
             </Svg>
           </Animated.View>
@@ -749,8 +753,8 @@ export const SplashScreenOverlay: React.FC = () => {
               styles.liveDot,
               {
                 backgroundColor: isReady
-                  ? AppColors.signalLime
-                  : AppColors.amberGold,
+                  ? colors.signalLime
+                  : colors.amberGold,
               },
             ]}
           />
@@ -775,7 +779,7 @@ export const SplashScreenOverlay: React.FC = () => {
             <Text
               style={[
                 styles.statusText,
-                isReady && { color: AppColors.signalLime },
+                isReady && { color: colors.signalLime },
               ]}
               numberOfLines={1}
             >
@@ -800,8 +804,8 @@ export const SplashScreenOverlay: React.FC = () => {
           </View>
 
           <View style={styles.hudMetaRow}>
-            <Text style={styles.subCoords}>NASA FIRMS â€¢ ECMWF CAMS</Text>
-            <Text style={styles.subCoords}>94.5Â°E â€“ 141.2Â°E â€¢ IDN</Text>
+            <Text style={styles.subCoords}>NASA FIRMS • ECMWF CAMS</Text>
+            <Text style={styles.subCoords}>94.5°E – 141.2°E • IDN</Text>
           </View>
         </Animated.View>
       </Animated.View>
@@ -816,14 +820,14 @@ export const SplashScreenOverlay: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   overlay: {
     position: 'absolute',
     top: 0,
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: AppColors.bgCanvas,
+    backgroundColor: colors.bgCanvas,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -853,7 +857,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 16,
     height: 16,
-    borderColor: 'rgba(255, 255, 255, 0.24)',
+    borderColor: colors.hairlineBorderStrong,
   },
   bracketTL: {
     top: 0,
@@ -955,16 +959,16 @@ const styles = StyleSheet.create({
     color: '#F97316',
   },
   wordmarkGuard: {
-    color: AppColors.pureWhite,
+    color: colors.primaryText,
   },
   taglinePill: {
     marginTop: 8,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: AppColors.surfaceCard,
+    backgroundColor: colors.surfaceCard,
     borderWidth: 1,
-    borderColor: AppColors.hairlineBorderStrong,
+    borderColor: colors.hairlineBorderStrong,
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 5,
@@ -978,14 +982,14 @@ const styles = StyleSheet.create({
     fontSize: 9.5,
     fontWeight: '700',
     letterSpacing: 1.3,
-    color: AppColors.secondaryText,
+    color: colors.secondaryText,
   },
   telemetryHudCard: {
     marginTop: 22,
     width: 286,
-    backgroundColor: AppColors.surfaceCard,
+    backgroundColor: colors.surfaceCard,
     borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
+    borderColor: colors.hairlineBorder,
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -1002,7 +1006,7 @@ const styles = StyleSheet.create({
     fontSize: 9.5,
     fontWeight: '700',
     letterSpacing: 0.9,
-    color: AppColors.secondaryText,
+    color: colors.secondaryText,
   },
   pctText: {
     fontSize: 11,
@@ -1020,7 +1024,7 @@ const styles = StyleSheet.create({
     flex: 1,
     height: '100%',
     borderRadius: 2,
-    backgroundColor: AppColors.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
   },
   hudMetaRow: {
     marginTop: 9,
@@ -1032,7 +1036,7 @@ const styles = StyleSheet.create({
     fontSize: 8.5,
     fontWeight: '600',
     letterSpacing: 0.9,
-    color: AppColors.tertiaryText,
+    color: colors.tertiaryText,
     fontVariant: ['tabular-nums'],
   },
   bottomBrandWrap: {
@@ -1048,12 +1052,12 @@ const styles = StyleSheet.create({
   bottomBrandLine: {
     width: 22,
     height: 1,
-    backgroundColor: AppColors.hairlineBorderStrong,
+    backgroundColor: colors.hairlineBorderStrong,
   },
   poweredBy: {
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 2.2,
-    color: AppColors.secondaryText,
+    color: colors.secondaryText,
   },
 });

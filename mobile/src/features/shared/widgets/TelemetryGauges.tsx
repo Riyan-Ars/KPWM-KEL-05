@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polygon } from 'react-native-svg';
-import { AppColors } from '../../../core/theme/colors';
+import { useAppTheme } from '../../../core/theme/AppThemeContext';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
@@ -26,6 +26,7 @@ export const CompassRoseDial: React.FC<CompassRoseDialProps> = ({
   subLabel,
   size = 78,
 }) => {
+  const { colors } = useAppTheme();
   const rotAnim = useRef(new Animated.Value(degrees)).current;
 
   useEffect(() => {
@@ -72,8 +73,8 @@ export const CompassRoseDial: React.FC<CompassRoseDialProps> = ({
           cx={cx}
           cy={cy}
           r={r + 2}
-          fill="rgba(20, 22, 26, 0.94)"
-          stroke="rgba(255,255,255,0.12)"
+          fill={colors.surfaceCard}
+          stroke={colors.hairlineBorderStrong}
           strokeWidth={1}
         />
         {ticks.map((t, idx) => (
@@ -83,7 +84,7 @@ export const CompassRoseDial: React.FC<CompassRoseDialProps> = ({
             y1={t.p1.y}
             x2={t.p2.x}
             y2={t.p2.y}
-            stroke={t.isCardinal ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.2)'}
+            stroke={t.isCardinal ? colors.secondaryText : colors.hairlineBorderStrong}
             strokeWidth={t.isCardinal ? 1.5 : 1}
           />
         ))}
@@ -97,13 +98,13 @@ export const CompassRoseDial: React.FC<CompassRoseDialProps> = ({
         ]}
       >
         <Svg width={size} height={size}>
-          <Polygon points={pointerPts} fill={AppColors.emberVermilion} />
+          <Polygon points={pointerPts} fill={colors.emberVermilion} />
         </Svg>
       </Animated.View>
 
       <View style={styles.compassCenter}>
-        <Text style={styles.compassDir}>{directionLabel}</Text>
-        {subLabel ? <Text style={styles.compassSub}>{subLabel}</Text> : null}
+        <Text style={[styles.compassDir, { color: colors.primaryText }]}>{directionLabel}</Text>
+        {subLabel ? <Text style={[styles.compassSub, { color: colors.secondaryText }]}>{subLabel}</Text> : null}
       </View>
     </View>
   );
@@ -128,13 +129,11 @@ const styles = StyleSheet.create({
   compassDir: {
     fontSize: 14,
     fontWeight: '700',
-    color: AppColors.primaryText,
     letterSpacing: 0.5,
   },
   compassSub: {
     fontSize: 11,
     fontWeight: '600',
-    color: AppColors.secondaryText,
     fontVariant: ['tabular-nums'],
   },
 });

@@ -10,8 +10,8 @@ import {
   UIManager,
   View,
 } from 'react-native';
-import { AppColors, withAlpha } from '../../../core/theme/colors';
-import { AppTypography } from '../../../core/theme/typography';
+import { withAlpha } from '../../../core/theme/colors';
+import { useAppTheme, useThemeStyles, type ThemeColors } from '../../../core/theme/AppThemeContext';
 import { DateFormatters } from '../../../core/utils/dateFormatters';
 import { GeoUtils } from '../../../core/utils/geoUtils';
 import { useFireguard } from '../../../state/FireguardContext';
@@ -45,7 +45,9 @@ const SEVERITY_LABEL: Record<AlertSeverity, { id: string; en: string }> = {
 };
 
 export const AlertsScreen: React.FC = () => {
-  const { strings, alerts, markAlertAsRead, markAllAlertsAsRead, setCurrentTab } =
+  const { colors, typography } = useAppTheme();
+  const styles = useThemeStyles(createStyles);
+  const { strings, alerts, hotspots, markAlertAsRead, markAllAlertsAsRead, setCurrentTab, focusHotspotOnMap } =
     useFireguard();
   const [filter, setFilter] = useState<AlertFilterType>('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -73,7 +75,7 @@ export const AlertsScreen: React.FC = () => {
         <View style={styles.containerMax}>
           <View style={styles.titleRow}>
             <View>
-              <Text style={AppTypography.pageTitle}>{strings.alertsTitle}</Text>
+              <Text style={typography.pageTitle}>{strings.alertsTitle}</Text>
               <Text style={styles.subCount}>
                 {filteredList.length} {isId ? 'peringatan' : 'alerts'}
               </Text>
@@ -84,7 +86,7 @@ export const AlertsScreen: React.FC = () => {
               activeOpacity={0.8}
               accessibilityRole="button"
             >
-              <Ionicons name="checkmark-done-outline" size={16} color={AppColors.primaryText} />
+              <Ionicons name="checkmark-done-outline" size={16} color={colors.primaryText} />
               <Text style={styles.ghostActionText}>{strings.markAllRead}</Text>
             </TouchableOpacity>
           </View>
@@ -116,7 +118,7 @@ export const AlertsScreen: React.FC = () => {
 
       {filteredList.length === 0 ? (
         <View style={styles.emptyBox}>
-          <Ionicons name="notifications-off-outline" size={42} color={AppColors.tertiaryText} />
+          <Ionicons name="notifications-off-outline" size={42} color={colors.tertiaryText} />
           <Text style={styles.emptyText}>{strings.noAlerts}</Text>
         </View>
       ) : (
@@ -182,7 +184,7 @@ export const AlertsScreen: React.FC = () => {
                     <Ionicons
                       name={isExpanded ? 'chevron-up' : 'chevron-down'}
                       size={15}
-                      color={AppColors.tertiaryText}
+                      color={colors.tertiaryText}
                     />
                   </View>
                 </View>
@@ -223,10 +225,29 @@ export const AlertsScreen: React.FC = () => {
                     <View style={styles.actionRow}>
                       <TouchableOpacity
                         style={styles.actionBtn}
-                        onPress={() => setCurrentTab(item.type === 'airQualityDegraded' ? 2 : 1)}
+                        onPress={() => {
+                          if (item.type === 'airQualityDegraded') {
+                            setCurrentTab(2);
+                            return;
+                          }
+                          if (hotspots.length > 0) {
+                            const target =
+                              item.distanceKm !== undefined
+                                ? hotspots.reduce((best, cur) =>
+                                    Math.abs((cur.distanceKm ?? 9999) - item.distanceKm!) <
+                                    Math.abs((best.distanceKm ?? 9999) - item.distanceKm!)
+                                      ? cur
+                                      : best,
+                                  )
+                                : hotspots[0];
+                            focusHotspotOnMap(target);
+                            return;
+                          }
+                          setCurrentTab(1);
+                        }}
                         accessibilityRole="button"
                       >
-                        <Ionicons name="compass-outline" size={16} color={AppColors.primaryText} />
+                        <Ionicons name="compass-outline" size={16} color={colors.primaryText} />
                         <Text style={styles.actionBtnText}>
                           {item.type === 'airQualityDegraded'
                             ? isId
@@ -249,10 +270,10 @@ export const AlertsScreen: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: AppColors.bgPrimary,
+    backgroundColor: colors.bgPrimary,
   },
   containerMax: {
     width: '100%',
@@ -260,9 +281,9 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   headerWrap: {
-    backgroundColor: AppColors.bgCanvas,
+    backgroundColor: colors.bgCanvas,
     borderBottomWidth: 1,
-    borderBottomColor: AppColors.hairlineBorder,
+    borderBottomColor: colors.hairlineBorder,
     paddingHorizontal: 16,
     paddingTop: 14,
     paddingBottom: 12,
@@ -276,16 +297,16 @@ const styles = StyleSheet.create({
   subCount: {
     marginTop: 2,
     fontSize: 12,
-    color: AppColors.secondaryText,
+    color: colors.secondaryText,
     fontVariant: ['tabular-nums'],
   },
   ghostActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: AppColors.surfaceCard,
+    backgroundColor: colors.surfaceCard,
     borderWidth: 1,
-    borderColor: AppColors.hairlineBorderStrong,
+    borderColor: colors.hairlineBorderStrong,
     borderRadius: 999,
     paddingHorizontal: 14,
     minHeight: 44,
@@ -293,7 +314,7 @@ const styles = StyleSheet.create({
   ghostActionText: {
     fontSize: 13,
     fontWeight: '600',
-    color: AppColors.primaryText,
+    color: colors.primaryText,
   },
   filterPills: {
     flexDirection: 'row',
@@ -306,21 +327,21 @@ const styles = StyleSheet.create({
     minHeight: 44,
     justifyContent: 'center',
     borderRadius: 999,
-    backgroundColor: AppColors.surfaceCard,
+    backgroundColor: colors.surfaceCard,
     borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
+    borderColor: colors.hairlineBorder,
   },
   filterPillActive: {
-    backgroundColor: AppColors.pureWhite,
-    borderColor: AppColors.pureWhite,
+    backgroundColor: colors.signalLime,
+    borderColor: colors.signalLime,
   },
   filterPillText: {
     fontSize: 13,
     fontWeight: '600',
-    color: AppColors.secondaryText,
+    color: colors.secondaryText,
   },
   filterPillTextActive: {
-    color: AppColors.inkDark,
+    color: colors.inkDark,
     fontWeight: '700',
   },
   emptyBox: {
@@ -333,7 +354,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     fontSize: 14,
     fontWeight: '600',
-    color: AppColors.secondaryText,
+    color: colors.secondaryText,
     textAlign: 'center',
   },
   listContent: {
@@ -343,15 +364,15 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   accordionCard: {
-    backgroundColor: AppColors.surfaceCard,
+    backgroundColor: colors.surfaceCard,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
+    borderColor: colors.hairlineBorder,
     padding: 14,
   },
   accordionCardExpanded: {
-    backgroundColor: AppColors.surfaceElevated,
-    borderColor: AppColors.hairlineBorderStrong,
+    backgroundColor: colors.surfaceElevated,
+    borderColor: colors.hairlineBorderStrong,
   },
   cardTopRow: {
     flexDirection: 'row',
@@ -368,14 +389,14 @@ const styles = StyleSheet.create({
   itemCode: {
     fontSize: 12,
     fontWeight: '600',
-    color: AppColors.secondaryText,
+    color: colors.secondaryText,
     fontVariant: ['tabular-nums'],
   },
   itemTitle: {
     marginTop: 2,
     fontSize: 14,
     fontWeight: '700',
-    color: AppColors.primaryText,
+    color: colors.primaryText,
   },
   chipsRow: {
     flexDirection: 'row',
@@ -384,24 +405,24 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   metaChip: {
-    backgroundColor: AppColors.bgPrimary,
+    backgroundColor: colors.bgPrimary,
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 3.5,
     borderWidth: 1,
-    borderColor: AppColors.hairlineBorder,
+    borderColor: colors.hairlineBorder,
   },
   metaChipText: {
     fontSize: 12,
     fontWeight: '600',
-    color: AppColors.secondaryText,
+    color: colors.secondaryText,
     fontVariant: ['tabular-nums'],
   },
   expandedSection: {
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: AppColors.hairlineBorder,
+    borderTopColor: colors.hairlineBorder,
   },
   calloutBox: {
     borderRadius: 11,
@@ -414,7 +435,7 @@ const styles = StyleSheet.create({
   calloutSummary: {
     flex: 1,
     fontSize: 13,
-    color: AppColors.primaryText,
+    color: colors.primaryText,
     lineHeight: 19,
   },
   actionRow: {
@@ -427,9 +448,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: AppColors.surfaceCard,
+    backgroundColor: colors.surfaceCard,
     borderWidth: 1,
-    borderColor: AppColors.hairlineBorderStrong,
+    borderColor: colors.hairlineBorderStrong,
     borderRadius: 10,
     paddingVertical: 9,
     minHeight: 44,
@@ -437,6 +458,6 @@ const styles = StyleSheet.create({
   actionBtnText: {
     fontSize: 13,
     fontWeight: '600',
-    color: AppColors.primaryText,
+    color: colors.primaryText,
   },
 });
